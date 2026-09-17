@@ -16,6 +16,8 @@
     "@angular/ssr": "22.0.6",
     "express": "^4.21.2",
     "rxjs": "~7.8.0",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0",
     "zone.js": "0.16.2"
   },
   "devDependencies": {
@@ -37,13 +39,17 @@
     "@nx/js": "23.1.1",
     "@nx/node": "23.1.1",
     "@nx/playwright": "23.1.1",
+    "@nx/storybook": "23.1.1",
     "@nx/vite": "23.1.1",
     "@nx/vitest": "23.1.1",
+    "@nx/vue": "23.1.1",
     "@nx/web": "23.1.1",
     "@nx/workspace": "23.1.1",
     "@oxc-project/runtime": "^0.115.0",
     "@playwright/test": "^1.36.0",
     "@schematics/angular": "22.0.6",
+    "@storybook/vue3": "^10.5.0",
+    "@storybook/vue3-vite": "^10.5.0",
     "@swc-node/register": "1.11.1",
     "@swc/core": "1.15.8",
     "@swc/helpers": "0.5.18",
@@ -51,8 +57,10 @@
     "@types/node": "^24.0.0",
     "@types/supertest": "^6.0.3",
     "@typescript-eslint/utils": "^8.40.0",
+    "@vitejs/plugin-vue": "^6.0.1",
     "@vitest/coverage-v8": "~4.1.0",
     "@vitest/ui": "~4.1.0",
+    "@vue/test-utils": "^2.4.6",
     "angular-eslint": "22.1.0",
     "esbuild": "^0.27.0",
     "eslint": "^9.8.0",
@@ -63,6 +71,8 @@
     "jsonc-eslint-parser": "^2.1.0",
     "nx": "23.1.1",
     "prettier": "^3.8.1",
+    "sass": "^1.97.2",
+    "storybook": "^10.5.0",
     "supertest": "^7.1.4",
     "ts-node": "10.9.1",
     "tslib": "^2.3.0",
@@ -70,6 +80,7 @@
     "typescript-eslint": "^8.40.0",
     "vite": "8.0.9",
     "vite-tsconfig-paths": "^5.1.4",
-    "vitest": "~4.1.0"
+    "vitest": "~4.1.0",
+    "vue-tsc": "^2.2.8"
   }
 }

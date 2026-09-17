@@ -23,7 +23,12 @@
       "@org/shop/feature-products": [
         "./packages/shop/feature-products/src/index.ts"
       ],
-      "@org/shop/shared-ui": ["./packages/shop/shared-ui/src/index.ts"]
+      "@org/shop/shared-ui": ["./packages/shop/shared-ui/src/index.ts"],
+      "@org/app": ["./app/src/index.ts"],
+      "@org/feature-wishlist": [
+        "./packages/shop/feature-wishlist/src/index.ts"
+      ],
+      "@org/ui-vue": ["./libs/ui-vue/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]
