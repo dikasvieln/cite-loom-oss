@@ -9,7 +9,10 @@ import vue from '@vitejs/plugin-vue';
 
 const config: StorybookConfig = {
   stories: ['../src/**/*.@(mdx|stories.@(js|jsx|ts|tsx))'],
-  addons: [],
+  addons: [
+    "@storybook/addon-vitest",
+    "@storybook/addon-docs"
+  ],
   framework: {
     name: getAbsolutePath('@storybook/vue3-vite'),
     options: {},

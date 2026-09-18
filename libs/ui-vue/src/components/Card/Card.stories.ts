@@ -9,6 +9,14 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+interface CardProps {
+  title: string;
+  content: string;
+}
+
 export const Primary = {
-  args: {},
+  args: {
+    title: 'Card Title',
+    content: 'Card Content',
+  } as CardProps,
 } satisfies Story;
