@@ -6,6 +6,7 @@ import { expect } from 'storybook/test';
 const meta = {
   component: Banner,
   title: 'Components/Banner',
+  tags: ['autodocs'],
 } satisfies Meta<typeof Banner>;
 export default meta;
 

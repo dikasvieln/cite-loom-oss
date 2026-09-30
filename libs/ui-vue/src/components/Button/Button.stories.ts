@@ -5,6 +5,7 @@ import Button from './Button.vue';
 const meta = {
     component: Button,
     title: 'Components/Button',
+    tags: ['autodocs'],
 } satisfies Meta<typeof Button>;
 
 export default meta;

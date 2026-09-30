@@ -6,6 +6,7 @@ import { expect } from 'storybook/test';
 const meta = {
   component: Avatar,
   title: 'Components/Avatar',
+  tags: ['autodocs'],
 } satisfies Meta<typeof Avatar>;
 export default meta;
 
@@ -15,7 +16,7 @@ export const Primary = {
   args: {},
 } satisfies Story;
 
-export const Heading = {
+export const Secondary = {
   args: {},
   play: async ({ canvas }) => {
     await expect(canvas.getByText(/Avatar/gi)).toBeTruthy();

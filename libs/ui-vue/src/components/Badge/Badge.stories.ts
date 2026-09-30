@@ -6,17 +6,18 @@ import { expect } from 'storybook/test';
 const meta = {
   component: Badge,
   title: 'Components/Badge',
+  tags: ['autodocs'],
 } satisfies Meta<typeof Badge>;
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
 export const Primary = {
-  args: {},
+  args: { label: 'Badge' },
 } satisfies Story;
 
 export const Heading = {
-  args: {},
+  args: { label: 'Badge' },
   play: async ({ canvas }) => {
     await expect(canvas.getByText(/Badge/gi)).toBeTruthy();
   },

@@ -4,6 +4,7 @@ import Herobanner from './Herobanner.vue';
 const meta = {
   component: Herobanner,
   title: 'Sections/Herobanner',
+  tags: ['autodocs'],
 } satisfies Meta<typeof Herobanner>;
 export default meta;
 

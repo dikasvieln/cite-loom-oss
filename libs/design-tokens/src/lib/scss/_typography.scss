@@ -1,0 +1,48 @@
+@mixin font-heading-1 {
+  font-size: 3.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+@mixin font-heading-2 {
+  font-size: 2.5rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+@mixin font-heading-3 {
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+@mixin font-heading-4 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.333;
+}
+
+@mixin font-body-large {
+  font-size: 1.125rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+@mixin font-body {
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+@mixin font-body-small {
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.429;
+}
+
+@mixin font-caption {
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.333;
+}   

@@ -4,6 +4,7 @@ import PostList from './PostList.vue';
 const meta = {
   component: PostList,
   title: 'Sections/PostList',
+  tags: ['autodocs'],
 } satisfies Meta<typeof PostList>;
 export default meta;
 

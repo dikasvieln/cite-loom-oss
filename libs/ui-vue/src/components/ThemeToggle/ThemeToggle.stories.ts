@@ -6,6 +6,7 @@ import { expect } from 'storybook/test';
 const meta = {
   component: ThemeToggle,
   title: 'Components/ThemeToggle',
+  tags: ['autodocs'],
 } satisfies Meta<typeof ThemeToggle>;
 export default meta;
 

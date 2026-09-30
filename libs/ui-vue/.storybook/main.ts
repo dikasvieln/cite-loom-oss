@@ -3,24 +3,31 @@ import { dirname } from 'node:path';
 
 import type { StorybookConfig } from '@storybook/vue3-vite';
 
-import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
+// import { nxViteTsPaths } from '@nx/vite/plugins/nx-tsconfig-paths.plugin';
+import tsconfigPaths from 'vite-tsconfig-paths';
 import { mergeConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 
 const config: StorybookConfig = {
   stories: ['../src/**/*.@(mdx|stories.@(js|jsx|ts|tsx))'],
   addons: [
-    "@storybook/addon-vitest",
-    "@storybook/addon-docs"
+    getAbsolutePath("@storybook/addon-docs"),
+    getAbsolutePath("@storybook/addon-a11y"),
+    getAbsolutePath("@storybook/addon-vitest")
   ],
+  // features: {
+  //   experimentalDocgenServer: true
+  // },
   framework: {
     name: getAbsolutePath('@storybook/vue3-vite'),
-    options: {},
+    options: {
+       docgen: 'vue-component-meta' 
+    },
   },
 
   viteFinal: async (config) =>
     mergeConfig(config, {
-      plugins: [vue(), nxViteTsPaths()],
+      plugins: [vue(), tsconfigPaths()],
     }),
 };
 

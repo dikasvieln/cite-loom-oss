@@ -6,6 +6,7 @@ import { expect } from 'storybook/test';
 const meta = {
   component: Pagination,
   title: 'Components/Pagination',
+  tags: ['autodocs'],
 } satisfies Meta<typeof Pagination>;
 export default meta;
 

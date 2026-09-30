@@ -8,7 +8,7 @@ export default defineConfig(() => ({
   plugins: [tsconfigPaths(), nxCopyAssetsPlugin(['*.md'])],
   // Uncomment this if you are using workers.
   // worker: {
-  //  plugins: [ nxViteTsPaths() ],
+  //  plugins: [ tsconfigPath() ],
   // },
   test: {
     name: 'models',

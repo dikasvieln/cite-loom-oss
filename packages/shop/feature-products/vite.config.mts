@@ -10,7 +10,7 @@ export default defineConfig(() => ({
   plugins: [angular(), tsconfigPaths(), nxCopyAssetsPlugin(['*.md'])],
   // Uncomment this if you are using workers.
   // worker: {
-  //  plugins: [ nxViteTsPaths() ],
+  //  plugins: [ tsconfigPath() ],
   // },
   test: {
     name: 'feature-products',

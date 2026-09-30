@@ -1,8 +1,11 @@
+// Sections
 export { default as PostList } from './sections/PostList/PostList.vue';
 export { default as ProjectGrid } from './sections/ProjectGrid/ProjectGrid.vue';
 export { default as Herobanner } from './sections/Herobanner/Herobanner.vue';
 export { default as Footer } from './sections/Footer/Footer.vue';
 export { default as Navbar } from './sections/Navbar/Navbar.vue';
+
+// Components
 export { default as SearchInput } from './components/SearchInput/SearchInput.vue';
 export { default as Pagination } from './components/Pagination/Pagination.vue';
 export { default as SocialLinks } from './components/SocialLinks/SocialLinks.vue';

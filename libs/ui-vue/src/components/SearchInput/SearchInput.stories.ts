@@ -6,6 +6,7 @@ import { expect } from 'storybook/test';
 const meta = {
   component: SearchInput,
   title: 'Components/SearchInput',
+  tags: ['autodocs'],
 } satisfies Meta<typeof SearchInput>;
 export default meta;
 

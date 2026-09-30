@@ -4,6 +4,7 @@ import Navbar from './Navbar.vue';
 const meta = {
   component: Navbar,
   title: 'Sections/Navbar',
+  tags: ['autodocs'],
 } satisfies Meta<typeof Navbar>;
 export default meta;
 
