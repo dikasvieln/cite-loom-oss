@@ -10,9 +10,13 @@
   "enabledPlugins": {
     "nx@nx-claude-plugins": true
   },
-  "sandbox": {
-    "network": {
-      "allowedDomains": ["www.google-analytics.com"]
-    }
-  }
+  "permissions": {
+    "deny": ["Glob", "Grep"]
+  },
+  "claudeMdExcludes": [
+    "**/vendor/**",
+    "**/legacy/**",
+    "**/packages/*/CLAUDE.md",
+    "**/apps/*/CLAUDE.md"
+  ]
 }

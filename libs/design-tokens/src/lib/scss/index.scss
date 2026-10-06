@@ -1,4 +1,12 @@
-@use 'colors';
-@use 'typography';
-@use 'spacing';
-// @use 'sizing';
+@use 'colors' as *;
+@use 'typography' as *;
+@use 'spacing' as *;
+
+:root {
+  --color-primary: #{$primary-color};
+  --color-neutral-100: #{$neutral-100};
+  --color-neutral-200: #{$neutral-200};
+  --color-neutral-800: #{$neutral-800};
+  --font-size-base: 16px;
+  --radius-pill: 50in;
+}

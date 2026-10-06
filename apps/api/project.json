@@ -4,11 +4,6 @@
   "sourceRoot": "apps/api/src",
   "projectType": "application",
   "tags": ["scope:api"],
-  "release": {
-    "docker": {
-      "repositoryName": "org/angular-template-api"
-    }
-  },
   "targets": {
     "build": {
       "executor": "@nx/esbuild:esbuild",

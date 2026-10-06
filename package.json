@@ -2,7 +2,12 @@
   "name": "@org/source",
   "version": "0.0.0",
   "license": "MIT",
-  "scripts": {},
+  "scripts": {
+    "prepare": "husky",
+    "release": "nx release",
+    "release:rc": "nx release --specifier 0.1.1-rc.0 --preid rc",
+    "release:dry": "nx release --dry-run"
+  },
   "private": true,
   "dependencies": {
     "@angular-devkit/build-angular": "22.0.6",
@@ -32,6 +37,8 @@
     "@angular/compiler-cli": "22.0.6",
     "@angular/language-service": "22.0.6",
     "@chromatic-com/storybook": "^5.3.1",
+    "@commitlint/cli": "^21.2.3",
+    "@commitlint/config-conventional": "^21.2.3",
     "@eslint/js": "^9.8.0",
     "@nx/angular": "23.1.1",
     "@nx/devkit": "23.1.1",
@@ -70,6 +77,7 @@
     "eslint": "^9.8.0",
     "eslint-config-prettier": "^10.0.0",
     "eslint-plugin-playwright": "^1.6.2",
+    "husky": "^9.1.7",
     "jiti": "2.4.2",
     "jsdom": "~22.1.0",
     "jsonc-eslint-parser": "^2.1.0",

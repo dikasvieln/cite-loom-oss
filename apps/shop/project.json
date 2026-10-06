@@ -83,6 +83,9 @@
         "staticFilePath": "dist/apps/shop/browser",
         "spa": true
       }
+    },
+    "docker:build": {
+      "dependsOn": ["build"]
     }
   }
 }

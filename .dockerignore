@@ -1,0 +1,17 @@
+node_modules
+.nx
+.angular
+.git
+.github
+.agents
+.gemini
+*.md
+!README.md
+*.log
+dist
+tmp
+coverage
+.env*
+!.env.example
+.vscode
+.idea

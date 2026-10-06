@@ -1,9 +1,8 @@
-<script setup lang="ts">
-// defineProps<{}>()
+<script lang="ts">
 </script>
 
 <template>
-  <p>Welcome to Avatar!</p>
+  <p>!</p>
 </template>
 
 <style scoped></style>

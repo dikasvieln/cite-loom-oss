@@ -4,5 +4,9 @@
   "projectType": "application",
   "sourceRoot": "apps/my-portfolio/src",
   "// targets": "to see all targets run: nx show project my-portfolio --web",
-  "targets": {}
+  "targets": {
+    "docker:build": {
+      "dependsOn": ["build"]
+    }
+  }
 }

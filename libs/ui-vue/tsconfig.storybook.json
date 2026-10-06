@@ -12,6 +12,8 @@
     "src/**/*.stories.jsx",
     "src/**/*.stories.tsx",
     "src/**/*.stories.mdx",
+    "src/**/*.ts",
+    "src/**/*.vue",
     ".storybook/*.js",
     ".storybook/*.ts"
   ]

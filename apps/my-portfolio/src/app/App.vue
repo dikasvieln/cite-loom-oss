@@ -3,42 +3,106 @@ import { RouterLink, RouterView } from 'vue-router';
 </script>
 
 <template>
-  <header>
-    <nav>
-      <RouterLink to="/">Home</RouterLink>
-      <RouterLink to="/about">About</RouterLink>
-    </nav>
-  </header>
-  <RouterView />
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="app-header__inner">
+        <RouterLink to="/" class="app-header__logo">
+          <span class="app-header__logo-text"
+            >A<span class="accent">M</span>.</span
+          >
+        </RouterLink>
+        <nav class="app-header__nav">
+          <RouterLink to="/" class="app-header__link active">Home</RouterLink>
+          <RouterLink to="#about-me" class="app-header__link">About</RouterLink>
+        </nav>
+      </div>
+    </header>
+    <RouterView />
+  </div>
 </template>
 
 <style scoped lang="scss">
-header {
-  line-height: 1.5;
-  max-width: 100vw;
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+.app-shell {
+  font-family:
+    'Inter',
+    'Segoe UI',
+    system-ui,
+    -apple-system,
+    sans-serif;
 }
 
-nav > a {
-  padding-left: 1rem;
-  padding-right: 1rem;
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid #f1f3f5;
 }
 
-@media (min-width: 768px) {
-  header {
-    display: flex;
-    place-items: center;
-    padding-right: calc(var(--section-gap) / 2);
-    margin-left: auto;
-    margin-right: auto;
-    max-width: 768px;
+.app-header__inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 48px;
+}
+
+.app-header__logo {
+  text-decoration: none;
+}
+
+.app-header__logo-text {
+  font-size: 24px;
+  font-weight: 800;
+  color: #1a1a1a;
+  letter-spacing: -1px;
+
+  .accent {
+    color: #e8590c;
+  }
+}
+
+.app-header__nav {
+  display: flex;
+  gap: 32px;
+}
+
+.app-header__link {
+  text-decoration: none;
+  color: #6c757d;
+  font-size: 14px;
+  font-weight: 500;
+  transition: color 0.2s ease;
+  position: relative;
+
+  &:hover,
+  &.active {
+    color: #e8590c;
   }
 
-  nav {
-    text-align: left;
-    font-size: 1rem;
+  &.active::after {
+    content: '';
+    position: absolute;
+    bottom: -4px;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: #e8590c;
+    border-radius: 1px;
+  }
+}
 
-    padding: 1rem 0;
-    margin-top: 1rem;
+@media (max-width: 768px) {
+  .app-header__inner {
+    padding: 12px 24px;
+  }
+
+  .app-header__nav {
+    gap: 20px;
   }
 }
 </style>

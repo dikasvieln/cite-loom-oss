@@ -41,10 +41,30 @@
     }
   },
   "release": {
-    "projects": ["api"],
+    "projects": ["api", "my-portfolio", "shop"],
     "projectsRelationship": "independent",
-    "docker": {
-      "skipVersionActions": true
+    "version": {
+      "conventionalCommits": true,
+      "fallbackCurrentVersionResolver": "disk",
+      "generatorOptions": {
+        "currentVersionResolver": "git-tag",
+        "specifierSource": "conventional-commits",
+        "preid": "rc"
+      },
+      "git": {
+        "commit": true,
+        "tag": true
+      }
+    },
+    "changelog": {
+      "projectChangelogs": {
+        "createRelease": "github"
+      },
+      "workspaceChangelog": false,
+      "git": {
+        "commit": true,
+        "tag": true
+      }
     }
   },
   "plugins": [
