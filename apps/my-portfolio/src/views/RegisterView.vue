@@ -1,11 +1,41 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { useAuthStore } from '../services/authStore';
 
-const notice = ref('');
+const router = useRouter();
+const auth = useAuthStore();
+const username = ref('');
+const email = ref('');
+const password = ref('');
+const isLoading = ref(false);
+const errorMessage = ref('');
 
-function handleSubmit() {
-  notice.value =
-    'The API is not connected yet. Your details were not sent or stored.';
+async function handleSubmit() {
+  const passwordBytes = new TextEncoder().encode(password.value).length;
+  if (
+    username.value.trim().length === 0 ||
+    username.value.trim().length > 50 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()) ||
+    passwordBytes < 8 ||
+    passwordBytes > 72
+  ) {
+    errorMessage.value =
+      'Use a username up to 50 characters, a valid email, and a password of 8–72 UTF-8 bytes.';
+    return;
+  }
+
+  isLoading.value = true;
+  errorMessage.value = '';
+  try {
+    await auth.register(username.value, email.value, password.value);
+    await router.replace('/');
+  } catch (error) {
+    errorMessage.value =
+      error instanceof Error ? error.message : 'Unable to create your account. Please try again.';
+  } finally {
+    isLoading.value = false;
+  }
 }
 </script>
 
@@ -15,8 +45,7 @@ function handleSubmit() {
       <p class="signup-card__eyebrow">AM Web Personal</p>
       <h1 id="signup-title">Create your account</h1>
       <p class="signup-card__subtitle">
-        Sign up to get started. This form is a preview and does not send or
-        store your information.
+        Register with your email to create an account.
       </p>
 
       <form class="signup-form" @submit.prevent="handleSubmit">
@@ -27,6 +56,8 @@ function handleSubmit() {
           type="text"
           autocomplete="username"
           placeholder="Choose a username"
+          v-model="username"
+          maxlength="50"
           required
         />
 
@@ -37,6 +68,7 @@ function handleSubmit() {
           type="email"
           autocomplete="email"
           placeholder="you@example.com"
+          v-model="email"
           required
         />
 
@@ -47,15 +79,18 @@ function handleSubmit() {
           type="password"
           autocomplete="new-password"
           placeholder="At least 8 characters"
+          v-model="password"
           minlength="8"
           required
         />
 
-        <button type="submit">Create account</button>
+        <button type="submit" :disabled="isLoading">
+          {{ isLoading ? 'Creating account…' : 'Create account' }}
+        </button>
       </form>
 
-      <p v-if="notice" class="signup-card__notice" role="status">
-        {{ notice }}
+      <p v-if="errorMessage" class="signup-card__notice" role="alert">
+        {{ errorMessage }}
       </p>
 
       <p class="signup-card__signin">
@@ -148,6 +183,11 @@ function handleSubmit() {
 
 .signup-form button:hover {
   background: #d9480f;
+}
+
+.signup-form button:disabled {
+  cursor: wait;
+  opacity: 0.7;
 }
 
 .signup-card__notice {

@@ -6,36 +6,41 @@
  */
 import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
-import { Avatar, Input, Button, Icon } from '@org/ui-vue';
+import { Avatar, Input, Button } from '@org/ui-vue';
+import { useAuthStore } from '../services/authStore';
 
 const router = useRouter();
+const auth = useAuthStore();
 
 const email = ref('');
 const password = ref('');
 const rememberMe = ref(false);
 const isLoading = ref(false);
 const errorMsg = ref('');
+const passwordBytes = computed(() => new TextEncoder().encode(password.value).length);
 
 const isFormValid = computed(
-  () => email.value.includes('@') && password.value.length >= 6
+  () => email.value.includes('@') && passwordBytes.value >= 8
 );
 
 async function handleSubmit() {
   if (!isFormValid.value) {
-    errorMsg.value = 'Please enter a valid email and password (min 6 chars).';
+    errorMsg.value = 'Enter a valid email and a password of at least 8 characters.';
     return;
   }
 
   isLoading.value = true;
   errorMsg.value = '';
 
-  // Simulate API call
-  await new Promise((r) => setTimeout(r, 1200));
-
-  isLoading.value = false;
-
-  // For demo purposes, always succeed and redirect home
-  router.push('/');
+  try {
+    await auth.login(email.value, password.value, rememberMe.value);
+    await router.replace('/');
+  } catch (error) {
+    errorMsg.value =
+      error instanceof Error ? error.message : 'Unable to sign in. Please try again.';
+  } finally {
+    isLoading.value = false;
+  }
 }
 </script>
 
@@ -55,8 +60,7 @@ async function handleSubmit() {
 
       <!-- Error message -->
       <Transition name="fade">
-        <div v-if="errorMsg" class="login-card__error">
-          <Icon name="check" :size="16" />
+        <div v-if="errorMsg" class="login-card__error" role="alert">
           <span>{{ errorMsg }}</span>
         </div>
       </Transition>
@@ -84,7 +88,7 @@ async function handleSubmit() {
           icon="user"
           size="lg"
           required
-          :error="!!errorMsg && password.length < 6"
+          :error="!!errorMsg && passwordBytes < 8"
         />
 
         <div class="login-card__options">
@@ -92,7 +96,7 @@ async function handleSubmit() {
             <input v-model="rememberMe" type="checkbox" />
             <span>Remember me</span>
           </label>
-          <a href="#" class="login-card__forgot">Forgot password?</a>
+          <span class="login-card__account-type">RealWorld account</span>
         </div>
 
         <Button
@@ -105,23 +109,6 @@ async function handleSubmit() {
           @click="handleSubmit"
         />
       </form>
-
-      <!-- Divider -->
-      <div class="login-card__divider">
-        <span>or continue with</span>
-      </div>
-
-      <!-- Social buttons -->
-      <div class="login-card__social">
-        <button class="login-card__social-btn" type="button">
-          <Icon name="github" :size="20" />
-          <span>GitHub</span>
-        </button>
-        <button class="login-card__social-btn" type="button">
-          <Icon name="linkedin" :size="20" />
-          <span>LinkedIn</span>
-        </button>
-      </div>
 
       <!-- Sign Up link -->
       <p class="login-card__signup">
@@ -291,70 +278,9 @@ async function handleSubmit() {
   cursor: pointer;
 }
 
-.login-card__forgot {
-  color: #e8590c;
-  text-decoration: none;
+.login-card__account-type {
+  color: #868e96;
   font-weight: 500;
-  transition: color 0.2s ease;
-}
-
-.login-card__forgot:hover {
-  color: #d9480f;
-  text-decoration: underline;
-}
-
-/* Divider */
-.login-card__divider {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin: 24px 0;
-  color: #adb5bd;
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.login-card__divider::before,
-.login-card__divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: #dee2e6;
-}
-
-/* Social */
-.login-card__social {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.login-card__social-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 10px 16px;
-  border: 1.5px solid #dee2e6;
-  border-radius: 10px;
-  background: #fff;
-  color: #495057;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  font-family: inherit;
-  transition: all 0.2s ease;
-}
-
-.login-card__social-btn:hover {
-  border-color: #adb5bd;
-  background: #f8f9fa;
-  transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-}
-
-.login-card__social-btn:active {
-  transform: translateY(0);
 }
 
 /* Sign Up link */
