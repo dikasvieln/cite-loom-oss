@@ -11,6 +11,12 @@
     }
   ],
   "compilerOptions": {
-    "esModuleInterop": true
+    "esModuleInterop": true,
+    "paths": {
+      "@org/api/products": ["../../packages/api/products/src/index.ts"],
+      "@org/models": ["../../packages/shared/models/src/index.ts"],
+      "@org/api/realworld": ["../../packages/api/realworld/src/index.ts"],
+      "@org/api/realworld/*": ["../../packages/api/realworld/src/lib/*"]
+    }
   }
 }

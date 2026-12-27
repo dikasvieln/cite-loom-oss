@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import productsRouter from './products.routes';
-import realWorldRouter from './realworld';
+import { realWorldRouter } from '@org/api/realworld';
 
 const router = Router();
 

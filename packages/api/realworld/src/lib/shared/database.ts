@@ -122,6 +122,23 @@ async function migrateSchema(): Promise<void> {
       )
     `);
     await client.query(`
+      CREATE TABLE IF NOT EXISTS "favorite" (
+        article_id INTEGER NOT NULL REFERENCES "article"(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (article_id, user_id)
+      )
+    `);
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS "follow" (
+        follower_id INTEGER NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+        followed_id INTEGER NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (follower_id, followed_id),
+        CHECK (follower_id <> followed_id)
+      )
+    `);
+    await client.query(`
       CREATE TABLE IF NOT EXISTS "comment" (
         id SERIAL PRIMARY KEY,
         body TEXT NOT NULL,

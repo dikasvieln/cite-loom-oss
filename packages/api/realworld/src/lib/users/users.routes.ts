@@ -10,7 +10,6 @@ import {
   verifyPassword,
 } from '../shared/auth';
 import { query, withTransaction } from '../shared/database';
-import { notImplemented } from '../shared/not-implemented';
 import { asyncHandler, realWorldErrorHandler } from '../shared/route-helpers';
 
 const router = Router();
@@ -376,8 +375,6 @@ router.put(
   })
 );
 
-router.use('/users', notImplemented);
-router.use('/user', notImplemented);
 router.use(realWorldErrorHandler);
 
 export default router;

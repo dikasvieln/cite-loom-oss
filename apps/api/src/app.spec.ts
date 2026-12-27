@@ -1,11 +1,11 @@
 import type { Server } from 'node:http';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createToken } from './api/realworld/shared/auth';
+import { createToken } from '@org/api/realworld/shared/auth';
 import app from './app';
 
 const queryMock = vi.hoisted(() => vi.fn());
 const transactionMock = vi.hoisted(() => vi.fn());
-vi.mock('./api/realworld/shared/database', () => ({
+vi.mock('@org/api/realworld/shared/database', () => ({
   query: queryMock,
   withTransaction: transactionMock,
 }));
@@ -72,7 +72,10 @@ beforeEach(() => {
     return operation(client);
   });
   queryMock.mockImplementation((text: string, values: unknown[] = []) => {
-    if (text.includes('COUNT(*)')) {
+    if (text.includes('SELECT COUNT(*)::text AS count') && text.includes('FROM "article"')) {
+      return Promise.resolve([{ count: '0' }]);
+    }
+    if (text.includes('SELECT COUNT(*)::text AS count')) {
       return Promise.resolve([{ count: '2' }]);
     }
     if (text.includes('ORDER BY account.id')) {
@@ -141,8 +144,25 @@ describe('API routes', () => {
     });
     expect(queryMock).toHaveBeenCalledWith(
       expect.stringContaining('LEFT JOIN "profile"'),
-      ['ada']
+      ['ada', 0]
     );
+  });
+
+  it('returns the available RealWorld tags', async () => {
+    const response = await fetch(`${baseUrl}/api/tags`);
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ tags: [] });
+    expect(queryMock).toHaveBeenCalledWith(
+      expect.stringContaining('JOIN "article_tag" AS article_tag')
+    );
+  });
+
+  it('returns an empty article list with its count', async () => {
+    const response = await fetch(`${baseUrl}/api/articles`);
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ articles: [], articlesCount: 0 });
   });
 
   it('rejects invalid users-list pagination', async () => {

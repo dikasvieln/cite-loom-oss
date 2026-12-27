@@ -1,6 +1,6 @@
 import dotenv from 'dotenv';
 import app from './app';
-import { initializeDatabase } from './api/realworld/shared/database';
+import { initializeDatabase } from '@org/api/realworld/shared/database';
 
 dotenv.config({ path: '.env.local' });
 dotenv.config({ path: '.env' });

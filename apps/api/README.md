@@ -5,9 +5,10 @@ The Express app keeps startup, shared middleware, and route modules separate:
 - `src/main.ts` starts the HTTP server and loads `.env.local` first, then `.env`.
 - `src/app.ts` configures Express and mounts the API router.
 - `src/api/products.routes.ts` contains the existing products API.
-- `src/api/realworld/` groups Conduit code by feature: `users/`, `articles/`,
-  `comments/`, `profiles/`, and `tags/`. Shared authentication, database, and
-  HTTP helpers live in `shared/`.
+- `packages/api/realworld/src/lib/` groups Conduit code by feature: `users/`,
+  `articles/`, `comments/`, `profiles/`, and `tags/`. Shared authentication,
+  database, and HTTP helpers live in its `shared/` folder. The app mounts this
+  package through `@org/api/realworld`.
 
 ## Authentication and roles
 
@@ -19,10 +20,18 @@ The API implements these RealWorld-style endpoints:
 - `POST /api/users/login` returns a JWT.
 - `GET /api/user` returns the authenticated user.
 - `GET /api/profiles/:username` returns a public profile.
+- `POST` and `DELETE /api/profiles/:username/follow` manage profile follows.
 - `PUT /api/user` updates account fields in `"user"` and `bio`/`image` in
   `"profile"`.
 - `PUT /api/admin/users/:id/role` lets an administrator set a user's role to
   `user` or `admin`.
+- `GET /api/articles` supports tag, author, favorited, limit, and offset
+  filters; `GET /api/articles/feed` lists followed authors' articles.
+- `POST /api/articles`, `GET`/`PUT`/`DELETE /api/articles/:slug`, and
+  `POST`/`DELETE /api/articles/:slug/favorite` manage articles and favorites.
+- `GET`/`POST /api/articles/:slug/comments` and
+  `DELETE /api/articles/:slug/comments/:id` manage article comments.
+- `GET /api/tags` lists available tags.
 
 Registration is public: visitors do not need a JWT or an existing account to
 register. Send JWTs in `Authorization: Bearer <token>`. New users always receive
@@ -73,8 +82,7 @@ FROM "role" AS roles
 WHERE roles.name = 'admin' AND account.email = 'admin@example.com';
 ```
 
-Administrators cannot change their own role through the API. Other Conduit
-routes still return the RealWorld-shaped `501 Not Implemented` response.
+Administrators cannot change their own role through the API.
 
 ## Local PostgreSQL
 
@@ -87,9 +95,10 @@ docker compose --env-file .env.local up -d db
 npm exec nx run api:serve
 ```
 
-The API creates or upgrades `"user"`, `"profile"`, and `"role"` during startup,
-before it begins listening. PostgreSQL treats these names as special
-identifiers, so SQL references quote them.
+The API creates or upgrades the account, profile, role, article, tag, comment,
+favorite, and follow tables during startup, before it begins listening.
+PostgreSQL treats some table names as special identifiers, so SQL references
+quote them.
 
 ### Register and promote an administrator
 

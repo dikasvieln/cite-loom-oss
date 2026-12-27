@@ -1,4 +1,4 @@
-# Cite Loom OSS
+<h1 align="center">Cite Loom OSS</h1>
 
 <p align="center">
   <a href="https://github.com/dikasvieln/cite-loom-oss/actions/workflows/ci.yml">

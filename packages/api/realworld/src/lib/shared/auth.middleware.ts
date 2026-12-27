@@ -46,6 +46,36 @@ export const requireAuth: AuthRequestHandler = asyncHandler(async (req, res, nex
   next();
 });
 
+export const optionalAuth: AuthRequestHandler = asyncHandler(async (req, res, next) => {
+  const authorization = req.get('authorization');
+  const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!token) {
+    next();
+    return;
+  }
+
+  const userId = getTokenUserId(token);
+  if (!userId) {
+    next();
+    return;
+  }
+
+  const [user] = await query<NonNullable<AuthLocals['authUser']>>(
+    `SELECT account.id, account.username, account.email, profile.bio, profile.image,
+            role_definition.name AS role
+     FROM "user" AS account
+     JOIN "role" AS role_definition ON role_definition.id = account.role_id
+     LEFT JOIN "profile" AS profile ON profile.user_id = account.id
+     WHERE account.id = $1`,
+    [userId]
+  );
+  if (user) {
+    res.locals.authUser = user;
+    res.locals.token = token;
+  }
+  next();
+});
+
 export const requireAdmin: AuthRequestHandler = (req, res, next) => {
   const user = res.locals.authUser;
   if (!user) {
