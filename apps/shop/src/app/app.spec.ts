@@ -25,7 +25,7 @@ describe('App', () => {
 
   it('should render title in header', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Nx Shop Demo');
+    expect(compiled.querySelector('h1')?.textContent).toContain('AM Shop Demo');
   });
 
   it('should render navigation links', () => {
@@ -40,10 +40,7 @@ describe('App', () => {
   it('should render footer with correct copyright', () => {
     const footer = fixture.nativeElement.querySelector('.app-footer');
     expect(footer).toBeTruthy();
-    expect(footer?.textContent).toContain('© 2025 Nx Shop Demo');
-    expect(footer?.textContent).toContain(
-      'Frontend (Angular) + Backend (Express) + Shared Libraries'
-    );
+    expect(footer?.textContent.trim()).toBe('© 2026 AM Shop b2b');
   });
 
   it('should have router outlet for dynamic content', () => {
