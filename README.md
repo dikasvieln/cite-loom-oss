@@ -1,120 +1,105 @@
-# Nx Angular & Vue Repository
+# Cite Loom OSS
 
-<a alt="Nx logo" href="https://nx.dev" target="_blank" rel="noreferrer"><img src="https://raw.githubusercontent.com/nrwl/nx/master/images/nx-logo.png" width="45"></a>
+<p align="center">
+  <a href="https://github.com/dikasvieln/cite-loom-oss/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/dikasvieln/cite-loom-oss/ci.yml?label=CI" alt="CI status">
+  </a>
+  <a href="./LICENSE">
+    <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="MIT License">
+  </a>
+  <a href="https://github.com/dikasvieln/cite-loom-oss">
+    <img src="https://img.shields.io/badge/open%20source-yes-brightgreen" alt="Open source">
+  </a>
+</p>
 
-✨ A repository showcasing key [Nx](https://nx.dev) features for running and managing both Angular and Vue applications separately within a single monorepo. ✨
+<p align="justify">
+  Cite Loom OSS is an open-source Nx monorepo with a Vue portfolio, an Angular shop, and an Express API. The apps can be started independently, and the shop starts the API it depends on. Shared packages and libraries keep the projects organized in one workspace.
+</p>
 
-## Finish your Nx platform setup
+## Requirements
 
-🚀 [Finish setting up your workspace](https://cloud.nx.app/connect/jE1z4BUm2g) to get faster builds with remote caching, distributed task execution, and self-healing CI. [Learn more about Nx Cloud](https://nx.dev/ci/intro/why-nx-cloud).
+- Node.js and npm
 
-## 📦 Project Overview
-
-Based on the provided `package.json`, this repository is equipped with tools to support a multi-framework environment, including:
-
-- **Angular Support**: Powered by `@angular/core` (v22) and `@nx/angular`.
-- **Vue Support**: Powered by `vue` (v3), `vue-router`, and `@nx/vue`.
-- **Backend/API Support**: Powered by `express` and `@nx/node`.
-- **Testing**: Configured with `vitest` for unit tests and `@playwright/test` for end-to-end testing.
-- **Build Tools**: Leveraging `vite` and `esbuild` for lightning-fast builds.
-
-This setup allows you to run both Angular and Vue applications side-by-side or separately while sharing tooling, dependencies, and configuration.
-
-## 🚀 Quick Start
+## Get started
 
 ```bash
-# Clone the repository
-git clone <your-fork-url>
-cd <your-repository-name>
-
-# Install dependencies
+git clone https://github.com/dikasvieln/cite-loom-oss.git
+cd cite-loom-oss
 npm install
-
-# Run tasks across the workspace
-npx nx run-many -t build
-npx nx run-many -t test
-npx nx run-many -t lint
-
-# Run Storybook for the Vue UI library (libs/ui-vue)
-npx nx storybook ui-vue
-
-# Visualize the project graph
-npx nx graph
 ```
 
-## 🎯 Generating Applications & Libraries
+## Run the apps
 
-You can easily generate applications and libraries for both frameworks using Nx generators.
+Run commands from the repository root. Start long-running apps in separate
+terminals so you can see each app's logs.
 
-### Angular Generators
+### Start everything locally
+
+The shop starts the API as a task dependency. Start the portfolio and shop in
+separate terminals:
 
 ```bash
-# Generate a new Angular application
-npx nx g @nx/angular:app my-angular-app
-
-# Generate a new Angular library
-npx nx g @nx/angular:lib my-angular-lib
-
-# Generate a new Angular component
-npx nx g @nx/angular:component my-component --project=my-angular-lib
+# Terminal 1: Vue portfolio
+npm exec nx serve my-portfolio
 ```
-
-### Vue Generators
 
 ```bash
-# Generate a new Vue application
-npx nx g @nx/vue:app my-vue-app
-
-# Generate a new Vue library
-npx nx g @nx/vue:lib my-vue-lib
-
-# Generate a new Vue component
-npx nx g @nx/vue:component my-component --project=my-vue-lib
+# Terminal 2: Angular shop (also starts the Express API)
+npm exec nx serve shop
 ```
 
-### Backend Generators
+The portfolio includes the [About page](apps/my-portfolio/src/views/AboutView.vue)
+at `/about` and a starter blog layout at `/blog`. The blog currently uses local
+sample entries; it is ready to be connected to an API, and links to the
+[Substack publication](https://auliadika.substack.com/).
+
+### Start an app individually
+
+Use the API command below when working on the API on its own. When running the
+shop, Nx starts the API for it, so do not start a second API process at the
+same time.
+
+| App | Command | Notes |
+| --- | --- | --- |
+| API | `npm exec nx serve api` | Starts the Express API. |
+| Portfolio | `npm exec nx serve my-portfolio` | Starts the Vue portfolio. |
+| Shop | `npm exec nx serve shop` | Starts the Angular shop and its API dependency. |
+
+### Run Vue UI Storybook
+
+Start Storybook for the shared `ui-vue` library from the repository root:
 
 ```bash
-# Generate a new Node/Express application
-npx nx g @nx/node:app my-api
-
-# Generate a new Node library
-npx nx g @nx/node:lib my-api-lib
+npm exec nx storybook ui-vue
 ```
 
-## ⭐ Featured Nx Capabilities
+Storybook discovers the library's component and section stories, including
+`TagList`, and generates component documentation automatically.
 
-### 1. ⚡ Vite and Esbuild
-Fast builds and dev servers using Vite for Vue and Vite/Esbuild for Angular.
+### Workspace tasks
 
-### 2. 🎭 Playwright E2E Testing
-End-to-end testing with Playwright is pre-configured and can be used across any application in the workspace.
+Run Nx tasks for the whole workspace:
 
-### 3. 🧪 Vitest for Unit Testing
-Fast unit testing with Vitest for both Angular and Vue libraries.
+```bash
+npm exec nx run-many -t build
+npm exec nx run-many -t test
+npm exec nx run-many -t lint
+```
 
-### 4. 🔧 Self-Healing CI
-The CI pipeline includes `nx fix-ci` which automatically identifies and suggests fixes for common issues.
+Build or lint an individual app by replacing `<app>` with `api`, `my-portfolio`, or `shop`:
 
-## Nx Cloud
+```bash
+npm exec nx run <app>:build
+npm exec nx run <app>:lint
+```
 
-Nx Cloud ensures a [fast and scalable CI](https://nx.dev/nx-cloud) pipeline. It includes features such as:
-- [Remote caching](https://nx.dev/docs/features/ci-features/remote-cache)
-- [Task distribution across multiple machines](https://nx.dev/docs/features/ci-features/distribute-task-execution)
-- [Automated e2e test splitting](https://nx.dev/docs/features/ci-features/split-e2e-tasks)
-- [Task flakiness detection and rerunning](https://nx.dev/docs/features/ci-features/flaky-tasks)
+API and shop also have unit tests:
 
-## Install Nx Console
+```bash
+npm exec nx run api:test
+npm exec nx run shop:test
+```
 
-Nx Console is an editor extension that enriches your developer experience. It lets you run tasks, generate code, and improves code autocompletion in your IDE. It is available for VSCode and IntelliJ.
+## License
 
-[Install Nx Console &raquo;](https://nx.dev/docs/getting-started/editor-setup)
-
-## 🔗 Learn More
-
-- [Nx Documentation](https://nx.dev/docs)
-- [Angular Monorepo Tutorial](https://nx.dev/docs/getting-started/tutorials/angular-monorepo-tutorial)
-- [Vue Monorepo Tutorial](https://nx.dev/recipes/vue)
-- [Playwright Testing](https://nx.dev/docs/technologies/test-tools/playwright)
-- [Vitest Testing](https://nx.dev/docs/technologies/test-tools/vitest)
-- [Nx Cloud](https://nx.dev/nx-cloud)
+This project is available under the [MIT License](./LICENSE).

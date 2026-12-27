@@ -5,84 +5,118 @@
  *
  * Components used: Banner, Card, Icon, Button
  */
-import { Banner, Card, Icon, Button } from '@org/ui-vue';
+import { Banner, Card, Icon } from '@org/ui-vue';
 
 const skills = [
   { name: 'JavaScript', icon: 'code' },
-  { name: 'TypeScript', icon: 'typescript' },
+  { name: 'AngularJS', icon: 'code' },
   { name: 'React', icon: 'react' },
-  { name: 'MongoDB', icon: 'mongodb' },
-  { name: 'Git & GitHub', icon: 'github' },
+  { name: 'Pug & SCSS', icon: 'code' },
+  { name: 'Kubernetes', icon: 'code' },
+  { name: 'Docker & AWS', icon: 'code' },
+  { name: 'CI/CD', icon: 'arrow-up-right' },
 ];
 
 const projects = [
   {
-    title: 'BigBrains',
+    title: 'Reusable Frontend Components',
     description:
-      'E-learning platform with interactive courses, analytics and payments.',
-    image: 'https://picsum.photos/seed/bigbrains/400/300',
-    tags: ['Next.js', 'TypeScript', 'Tailwind'],
-    href: '#',
+      'Built reusable vanilla JavaScript, Pug, and SCSS components to reduce code redundancy across web applications.',
+    tags: ['JavaScript', 'Pug', 'SCSS'],
   },
   {
-    title: 'BoardInsight Lahore',
+    title: 'XLSMART CI/CD Automation',
     description:
-      'Data visualization dashboard for BISE Lahore results (2016-2025).',
-    image: 'https://picsum.photos/seed/board/400/300',
-    tags: ['Next.js', 'Recharts', 'Node.js'],
-    href: '#',
+      'Automated CI/CD pipelines and provided site reliability support, backed by clear maintenance procedures.',
+    tags: ['CI/CD', 'Site Reliability', 'Documentation'],
   },
   {
-    title: 'PGS Learning App',
+    title: 'Ruangguru Learning Platform',
     description:
-      'Secure learning app with DRM protection and role based access.',
-    image: 'https://picsum.photos/seed/pgs/400/300',
-    tags: ['Next.js', 'MongoDB', 'Stripe'],
-    href: '#',
+      'Developed responsive education experiences and design features that improved accessibility and reduced bounce rate.',
+    tags: ['Frontend', 'Responsive Design', 'Education'],
+  },
+  {
+    title: 'Informasia & Wonderful Indonesia',
+    description:
+      'Created an AngularJS widget-based design and collaborated on a user-friendly destination campaign microsite.',
+    tags: ['AngularJS', 'Web Design', 'Media'],
   },
 ];
 
 const experiences = [
   {
-    title: 'Web Developer',
-    subtitle: 'CodeWings',
+    title: 'Frontend Developer / IT Ops',
+    subtitle: 'Aleph-Labs Indonesia',
     description:
-      'Building scalable web applications and admin dashboards for clients.',
-    dateRange: '2024 – Present',
+      'Built reusable frontend components, improved page performance, supported site reliability, and automated CI/CD pipelines.',
+    dateRange: 'Sep 2019 – Jun 2026',
     step: 1,
   },
   {
-    title: 'Full Stack Intern',
-    subtitle: 'Various Projects',
-    description: 'Worked on real-world projects and APIs using MERN stack.',
-    dateRange: '2023 – 2024',
+    title: 'Digital Developer',
+    subtitle: 'PT. Aimia Loyalty Proprietary Indonesia',
+    description:
+      'Delivered email marketing campaigns that increased loyalty-program online sales and retail brand engagement.',
+    dateRange: 'Mar 2018 – Mar 2019',
     step: 2,
   },
   {
-    title: 'Freelance Developer',
-    subtitle: 'Self Employed',
+    title: 'Frontend Product Engineer',
+    subtitle: 'PT. Ruang Raya Indonesia (Ruangguru.com)',
     description:
-      'Delivered websites and solutions for startups and businesses.',
-    dateRange: '2022 – 2023',
+      'Developed responsive learning-platform applications and design features, improving accessibility and reducing bounce rate.',
+    dateRange: 'Sep 2016 – Dec 2017',
     step: 3,
+  },
+  {
+    title: 'Web Designer',
+    subtitle: 'SindoNews',
+    description:
+      'Evolved the core platform, launched a responsive website, and contributed to Informasia and Wonderful Indonesia projects.',
+    dateRange: 'Feb 2016 – Aug 2016',
+    step: 4,
   },
 ];
 
-const processSteps = [
-  { title: 'Discover', desc: 'Understand the problem deeply.', icon: 'search' },
-  { title: 'Design', desc: 'Plan and craft simple solutions.', icon: 'bulb' },
+const impactHighlights = [
   {
-    title: 'Develop',
-    desc: 'Write clean code and build features.',
-    icon: 'code',
-  },
-  {
-    title: 'Deploy',
-    desc: 'Test thoroughly and launch.',
+    title: '40% faster page loads',
+    desc: 'Cut page load times across web applications.',
     icon: 'arrow-up-right',
   },
-  { title: 'Improve', desc: 'Monitor, iterate and improve.', icon: 'star' },
+  {
+    title: 'Up to 30% better performance',
+    desc: 'Improved user performance across media, edtech, and fintech.',
+    icon: 'star',
+  },
+  // {
+  //   title: '15% more online sales',
+  //   desc: 'Supported loyalty programs with direct marketing campaigns.',
+  //   icon: 'arrow-up-right',
+  // },
+  {
+    title: '20% more brand engagement',
+    desc: 'Grew retail engagement through product loyalty campaigns.',
+    icon: 'user',
+  },
+  {
+    title: '15% lower bounce rate',
+    desc: 'Reduced bounce rate with new learning-platform design features.',
+    icon: 'arrow-up-right',
+  },
+  {
+    title: '30% more website traffic',
+    desc: 'Improved traffic after launching a responsive website.',
+    icon: 'arrow-up-right',
+  },
 ];
+
+const currentYear = new Date().getFullYear();
+
+function openResume() {
+  window.location.assign('http://aulia-dika-resume.netlify.app/');
+}
 </script>
 
 <template>
@@ -90,18 +124,19 @@ const processSteps = [
     <!-- ========== HERO BANNER ========== -->
     <Banner
       variant="hero"
-      subtitle="Hi, I'm"
-      heading="Aulia"
-      heading-accent="Dika"
-      description="Frontend Developer. I build digital products that solve real problems and create meaningful impact. From idea to deployment, I turn complex challenges into simple, beautiful solutions."
+      subtitle="Software Developer"
+      heading="Aulia Mahardika"
+      heading-accent="Mahardika"
+      description="Software Developer with 7+ years of experience building scalable web applications and design systems. I combine UI engineering with DevOps automation to deliver faster, more reliable digital experiences."
       primary-action="View My Work"
       primary-icon="arrow-right"
       secondary-action="Download CV"
       secondary-icon="download"
+      @secondary-click="openResume"
     >
       <template #visual>
         <img
-          src="https://picsum.photos/seed/dev-hero/380/320"
+          src="../assets/images/developer-ilustration.jpeg"
           alt="Developer illustration"
           class="hero-image"
         />
@@ -113,14 +148,12 @@ const processSteps = [
       id="about-me"
       variant="info"
       heading="About Me"
-      description="Passionate about creating clean, efficient and scalable solutions with great user experiences. I love working with technologies that push the web forward."
+      description="Based in Bekasi, Indonesia, I work across frontend development and IT operations. My experience spans media, education, loyalty, and fintech, with a focus on reusable interfaces, performance, and dependable delivery."
       :tags="[
-        { label: 'Problem Solver', icon: 'puzzle' },
-        { label: 'Detail Oriented', icon: 'search' },
-        { label: 'Clean Code Advocate', icon: 'code' },
-        { label: 'Always Learning', icon: 'bulb' },
-        { label: 'Team Player', icon: 'user' },
-        { label: 'Curious Mind', icon: 'star' },
+        { label: '7+ Years Experience', icon: 'briefcase' },
+        { label: 'Frontend Engineering', icon: 'code' },
+        { label: 'DevOps & CI/CD', icon: 'arrow-up-right' },
+        { label: 'Bekasi, Indonesia', icon: 'location' },
       ]"
     />
 
@@ -146,13 +179,7 @@ const processSteps = [
     <!-- ========== SELECTED WORK ========== -->
     <section class="section">
       <div class="section__header">
-        <h2 class="section__title">Selected Work</h2>
-        <Button
-          label="View All Projects"
-          variant="link"
-          size="md"
-          icon-right="arrow-up-right"
-        />
+        <h2 class="section__title">Selected Contributions</h2>
       </div>
       <div class="projects-grid">
         <Card
@@ -161,10 +188,7 @@ const processSteps = [
           variant="project"
           :title="project.title"
           :description="project.description"
-          :image="project.image"
           :tags="project.tags"
-          :href="project.href"
-          :external="true"
         />
       </div>
     </section>
@@ -189,16 +213,16 @@ const processSteps = [
 
     <!-- ========== MY PROCESS ========== -->
     <section class="section">
-      <h2 class="section__title">My Process</h2>
+      <h2 class="section__title">Measurable Impact</h2>
       <div class="process-grid">
         <Card
-          v-for="(step, i) in processSteps"
-          :key="step.title"
+          v-for="(highlight, i) in impactHighlights"
+          :key="highlight.title"
           variant="process"
-          :title="step.title"
-          :description="step.desc"
+          :title="highlight.title"
+          :description="highlight.desc"
           :step="i + 1"
-          :icon="step.icon"
+          :icon="highlight.icon"
         />
       </div>
     </section>
@@ -211,23 +235,23 @@ const processSteps = [
       primary-action="Get in Touch"
       primary-icon="mail"
       :tags="[
-        { label: 'alihamza.dev@gmail.com', icon: 'mail' },
-        { label: '+92 312 3456789', icon: 'phone' },
-        { label: 'Lahore, Pakistan', icon: 'location' },
+        { label: 'aulia.mahardika@live.com', icon: 'mail' },
+        { label: '+62 812 9600 6017', icon: 'phone' },
+        { label: 'Jakarta, Indonesia', icon: 'location' },
       ]"
     />
 
     <!-- ========== FOOTER ========== -->
     <footer class="footer">
       <p>
-        © 2024 Aulia Mahardika. All rights reserved.
+        © {{ currentYear }} Aulia Mahardika. All rights reserved.
         <span class="footer__heart">♥</span>
       </p>
     </footer>
   </div>
 </template>
 
-<style scoped>
+<style lang="scss" scoped>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 .portfolio {
@@ -246,6 +270,9 @@ const processSteps = [
 }
 
 .hero-image {
+  width: min(100%, 380px);
+  aspect-ratio: 380 / 320;
+  object-fit: cover;
   border-radius: 24px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.1);
 }

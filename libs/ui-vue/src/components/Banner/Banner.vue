@@ -116,8 +116,21 @@ defineEmits<{
 
 /* Hero */
 .ui-banner--hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
   background: #ffffff;
   min-height: 440px;
+}
+
+.ui-banner--hero .ui-banner__content {
+  min-width: 0;
+  max-width: none;
+}
+
+.ui-banner--hero .ui-banner__visual {
+  width: 100%;
+  justify-content: flex-end;
 }
 
 /* CTA (footer-style) */
@@ -220,6 +233,8 @@ defineEmits<{
 }
 
 .ui-banner__visual img {
+  display: block;
+  width: 100%;
   max-width: 380px;
   height: auto;
 }
@@ -229,6 +244,15 @@ defineEmits<{
     flex-direction: column;
     padding: 40px 24px;
     text-align: center;
+  }
+
+  .ui-banner--hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .ui-banner--hero .ui-banner__visual {
+    justify-content: center;
   }
 
   .ui-banner__heading {

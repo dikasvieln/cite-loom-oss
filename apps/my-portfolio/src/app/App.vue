@@ -12,8 +12,28 @@ import { RouterLink, RouterView } from 'vue-router';
           >
         </RouterLink>
         <nav class="app-header__nav">
-          <RouterLink to="/" class="app-header__link active">Home</RouterLink>
-          <RouterLink to="#about-me" class="app-header__link">About</RouterLink>
+          <RouterLink
+            to="/"
+            class="app-header__link"
+            exact-active-class="active"
+            >Home</RouterLink
+          >
+          <RouterLink
+            to="/about"
+            class="app-header__link"
+            active-class="active"
+            >About</RouterLink
+          >
+          <RouterLink
+            to="/blog"
+            class="app-header__link"
+            active-class="active"
+            >Blog</RouterLink
+          >
+          <RouterLink to="/login" class="app-header__link">Sign In</RouterLink>
+          <RouterLink to="/signup" class="app-header__link--sign-up"
+            >Sign Up</RouterLink
+          >
         </nav>
       </div>
     </header>
@@ -78,6 +98,14 @@ import { RouterLink, RouterView } from 'vue-router';
   font-weight: 500;
   transition: color 0.2s ease;
   position: relative;
+
+  &--sign-up {
+    backrgound: aquamarine;
+    font-size: 14px;
+    font-weight: 500;
+    transition: color 0.2s ease;
+    position: relative;
+  }
 
   &:hover,
   &.active {
