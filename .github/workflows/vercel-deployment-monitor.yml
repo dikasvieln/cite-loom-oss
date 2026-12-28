@@ -1,0 +1,38 @@
+name: Vercel deployment monitor
+
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+
+jobs:
+  report-deployment:
+    name: Report deployment status
+    if: ${{ github.event.deployment_status.state == 'success' || github.event.deployment_status.state == 'failure' || github.event.deployment_status.state == 'error' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add deployment details to the run summary
+        env:
+          DEPLOYMENT_STATE: ${{ github.event.deployment_status.state }}
+          DEPLOYMENT_ENVIRONMENT: ${{ github.event.deployment.environment }}
+          DEPLOYMENT_URL: ${{ github.event.deployment_status.environment_url || github.event.deployment_status.target_url || github.event.deployment.environment_url }}
+          DEPLOYMENT_REF: ${{ github.event.deployment.ref }}
+        run: |
+          {
+            echo "## Deployment status: ${DEPLOYMENT_STATE}"
+            echo
+            echo "- Environment: ${DEPLOYMENT_ENVIRONMENT}"
+            echo "- Branch/ref: \`${DEPLOYMENT_REF}\`"
+            if [ -n "${DEPLOYMENT_URL}" ]; then
+              echo "- URL: ${DEPLOYMENT_URL}"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Mark failed deployments as failed workflow runs
+        if: ${{ github.event.deployment_status.state == 'failure' || github.event.deployment_status.state == 'error' }}
+        env:
+          DEPLOYMENT_STATE: ${{ github.event.deployment_status.state }}
+        run: |
+          echo "The deployment reported state '${DEPLOYMENT_STATE}'." >&2
+          exit 1
