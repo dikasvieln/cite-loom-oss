@@ -85,20 +85,23 @@ npx nx g @nx/node:lib my-api-lib
 ## ⭐ Featured Nx Capabilities
 
 ### 1. ⚡ Vite and Esbuild
+
 Fast builds and dev servers using Vite for Vue and Vite/Esbuild for Angular.
 
 ### 2. 🎭 Playwright E2E Testing
+
 End-to-end testing with Playwright is pre-configured and can be used across any application in the workspace.
 
 ### 3. 🧪 Vitest for Unit Testing
-Fast unit testing with Vitest for both Angular and Vue libraries.
 
-### 4. 🔧 Self-Healing CI
-The CI pipeline includes `nx fix-ci` which automatically identifies and suggests fixes for common issues.
+Fast unit testing with Vitest for both Angular and Vue libraries.
 
 ## Nx Cloud
 
-Nx Cloud ensures a [fast and scalable CI](https://nx.dev/nx-cloud) pipeline. It includes features such as:
+Nx Cloud can provide [remote caching and distributed CI](https://nx.dev/nx-cloud).
+The GitHub Actions workflow currently runs locally and does not require the
+workspace to be connected to Nx Cloud. Nx Cloud features include:
+
 - [Remote caching](https://nx.dev/docs/features/ci-features/remote-cache)
 - [Task distribution across multiple machines](https://nx.dev/docs/features/ci-features/distribute-task-execution)
 - [Automated e2e test splitting](https://nx.dev/docs/features/ci-features/split-e2e-tasks)
