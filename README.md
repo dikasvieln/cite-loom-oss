@@ -106,10 +106,11 @@ Nx Cloud ensures a [fast and scalable CI](https://nx.dev/nx-cloud) pipeline. It 
 
 ## Deploy the portfolio to Vercel
 
-Import this repository into Vercel and keep the project Root Directory at the
-repository root. The root `vercel.json` installs from `package-lock.json`,
-builds the `my-portfolio` Nx project, publishes `dist/apps/my-portfolio`, and
-rewrites client-side routes to the Vue app.
+Import this repository into Vercel and set the project Root Directory to
+`apps/my-portfolio`. Keep **Include files outside the Root Directory** enabled.
+The app's `vercel.json` installs from the repository-root `package-lock.json`,
+builds the Vite app, publishes `.vercel-output`, and rewrites client-side routes
+to the Vue app.
 
 This config deploys only the portfolio frontend; the Express API is not deployed
 to Vercel. If the frontend uses an API in the target environment, configure its
