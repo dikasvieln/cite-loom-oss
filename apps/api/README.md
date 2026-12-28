@@ -84,16 +84,31 @@ WHERE roles.name = 'admin' AND account.email = 'admin@example.com';
 
 Administrators cannot change their own role through the API.
 
-## Local PostgreSQL
+## Local API, PostgreSQL, and Redis
 
 Use the root `.env.local` for local settings. It is git-ignored; replace its
 `JWT_SECRET` with a fresh value from `openssl rand -hex 32` before use. Start
-PostgreSQL and the API:
+all services in Docker:
 
 ```sh
-docker compose --env-file .env.local up -d db
+docker compose --env-file .env.local up -d db redis api
+```
+
+This builds and starts the API container on port `3333`, PostgreSQL on `5432`,
+and Redis on `6379`. The Compose API requires `JWT_SECRET` in `.env.local`.
+Do not also run `api:serve` on the host while the API container is using port
+`3333`.
+
+For host-based API development, start only the dependencies and run the API
+with Nx instead:
+
+```sh
+docker compose --env-file .env.local up -d db redis
 npm exec nx run api:serve
 ```
+
+In this mode, configure the host API's `DATABASE_URL` to connect to
+`localhost:5432` and `REDIS_URL` to `redis://localhost:6379`.
 
 The API creates or upgrades the account, profile, role, article, tag, comment,
 favorite, and follow tables during startup, before it begins listening.

@@ -1,20 +1,11 @@
+import { and, eq, inArray } from 'drizzle-orm';
 import { Router } from 'express';
 import { optionalAuth, requireAuth } from '../shared/auth.middleware';
-import { query } from '../shared/database';
+import { getDatabase } from '../shared/database';
+import { comments, follows, profiles, users, articles } from '../shared/schema';
 import { asyncHandler, realWorldErrorHandler } from '../shared/route-helpers';
 
 const router = Router();
-
-interface CommentRow extends Record<string, unknown> {
-  id: number;
-  body: string;
-  createdAt: string;
-  updatedAt: string;
-  username: string;
-  bio: string | null;
-  image: string | null;
-  following: boolean;
-}
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -22,12 +13,23 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
     : undefined;
 }
 
-function formatComment(comment: CommentRow) {
+function formatComment(
+  comment: {
+    id: number;
+    body: string;
+    createdAt: Date;
+    updatedAt: Date;
+    username: string;
+    bio: string | null;
+    image: string | null;
+    following: boolean;
+  }
+) {
   return {
     id: comment.id,
     body: comment.body,
-    createdAt: comment.createdAt,
-    updatedAt: comment.updatedAt,
+    createdAt: comment.createdAt.toISOString(),
+    updatedAt: comment.updatedAt.toISOString(),
     author: {
       username: comment.username,
       bio: comment.bio,
@@ -41,31 +43,52 @@ router.get(
   '/articles/:slug/comments',
   optionalAuth,
   asyncHandler(async (req, res) => {
-    const [article] = await query<{ id: number } & Record<string, unknown>>(
-      'SELECT id FROM "article" WHERE slug = $1',
-      [req.params.slug]
-    );
+    const database = await getDatabase();
+    const [article] = await database
+      .select({ id: articles.id })
+      .from(articles)
+      .where(eq(articles.slug, req.params.slug))
+      .limit(1);
     if (!article) {
       res.status(404).json({ errors: { body: ['Article not found.'] } });
       return;
     }
 
-    const comments = await query<CommentRow>(
-      `SELECT comment.id, comment.body, comment.created_at AS "createdAt",
-              comment.updated_at AS "updatedAt", account.username,
-              profile.bio, profile.image,
-              EXISTS (
-                SELECT 1 FROM "follow"
-                WHERE follower_id = $2 AND followed_id = account.id
-              ) AS following
-       FROM "comment" AS comment
-       JOIN "user" AS account ON account.id = comment.author_id
-       LEFT JOIN "profile" AS profile ON profile.user_id = account.id
-       WHERE comment.article_id = $1
-       ORDER BY comment.created_at, comment.id`,
-      [article.id, res.locals.authUser?.id ?? 0]
-    );
-    res.json({ comments: comments.map(formatComment) });
+    const rows = await database
+      .select({
+        id: comments.id,
+        body: comments.body,
+        createdAt: comments.createdAt,
+        updatedAt: comments.updatedAt,
+        authorId: users.id,
+        username: users.username,
+        bio: profiles.bio,
+        image: profiles.image,
+      })
+      .from(comments)
+      .innerJoin(users, eq(users.id, comments.authorId))
+      .leftJoin(profiles, eq(profiles.userId, users.id))
+      .where(eq(comments.articleId, article.id))
+      .orderBy(comments.createdAt, comments.id);
+    const viewerId = res.locals.authUser?.id ?? 0;
+    const followedIds =
+      viewerId === 0 || rows.length === 0
+        ? []
+        : await database
+            .select({ id: follows.followedId })
+            .from(follows)
+            .where(
+              and(
+                eq(follows.followerId, viewerId),
+                inArray(follows.followedId, [...new Set(rows.map(({ authorId }) => authorId))])
+              )
+            );
+    const followed = new Set(followedIds.map(({ id }) => id));
+    res.json({
+      comments: rows.map((row) =>
+        formatComment({ ...row, following: followed.has(row.authorId) })
+      ),
+    });
   })
 );
 
@@ -80,30 +103,37 @@ router.post(
       return;
     }
 
-    const [article] = await query<{ id: number } & Record<string, unknown>>(
-      'SELECT id FROM "article" WHERE slug = $1',
-      [req.params.slug]
-    );
+    const database = await getDatabase();
+    const [article] = await database
+      .select({ id: articles.id })
+      .from(articles)
+      .where(eq(articles.slug, req.params.slug))
+      .limit(1);
     if (!article) {
       res.status(404).json({ errors: { body: ['Article not found.'] } });
       return;
     }
 
-    const [comment] = await query<CommentRow>(
-      `WITH created_comment AS (
-         INSERT INTO "comment" (body, article_id, author_id)
-         VALUES ($1, $2, $3)
-         RETURNING id, body, created_at AS "createdAt", updated_at AS "updatedAt", author_id
-       )
-       SELECT created_comment.id, created_comment.body, created_comment."createdAt",
-              created_comment."updatedAt", account.username, profile.bio, profile.image,
-              FALSE AS following
-       FROM created_comment
-       JOIN "user" AS account ON account.id = created_comment.author_id
-       LEFT JOIN "profile" AS profile ON profile.user_id = account.id`,
-      [body, article.id, res.locals.authUser?.id]
-    );
-    res.status(201).json({ comment: formatComment(comment) });
+    const [created] = await database
+      .insert(comments)
+      .values({ body, articleId: article.id, authorId: res.locals.authUser?.id as number })
+      .returning();
+    const [author] = await database
+      .select({
+        username: users.username,
+        bio: profiles.bio,
+        image: profiles.image,
+      })
+      .from(users)
+      .leftJoin(profiles, eq(profiles.userId, users.id))
+      .where(eq(users.id, created.authorId))
+      .limit(1);
+    if (!author) {
+      throw new Error('Comment author was not found after creation.');
+    }
+    res.status(201).json({
+      comment: formatComment({ ...created, ...author, following: false }),
+    });
   })
 );
 
@@ -117,23 +147,23 @@ router.delete(
       return;
     }
 
-    const [comment] = await query<{ author_id: number } & Record<string, unknown>>(
-      `SELECT comment.author_id
-       FROM "comment" AS comment
-       JOIN "article" AS article ON article.id = comment.article_id
-       WHERE article.slug = $1 AND comment.id = $2`,
-      [req.params.slug, commentId]
-    );
+    const database = await getDatabase();
+    const [comment] = await database
+      .select({ id: comments.id, authorId: comments.authorId })
+      .from(comments)
+      .innerJoin(articles, eq(articles.id, comments.articleId))
+      .where(and(eq(articles.slug, req.params.slug), eq(comments.id, commentId)))
+      .limit(1);
     if (!comment) {
       res.status(404).json({ errors: { body: ['Comment not found.'] } });
       return;
     }
-    if (comment.author_id !== res.locals.authUser?.id) {
+    if (comment.authorId !== res.locals.authUser?.id) {
       res.status(403).json({ errors: { body: ['You cannot delete this comment.'] } });
       return;
     }
 
-    await query('DELETE FROM "comment" WHERE id = $1', [commentId]);
+    await database.delete(comments).where(eq(comments.id, commentId));
     res.sendStatus(204);
   })
 );

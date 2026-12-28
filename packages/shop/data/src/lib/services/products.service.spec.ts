@@ -247,6 +247,39 @@ describe('ProductsService', () => {
     });
   });
 
+  describe('setProductFavorite', () => {
+    it('persists the current user favorite through the product API', () => {
+      let result: { productId: string; favorited: boolean } | undefined;
+      service.setProductFavorite('product/1', true).subscribe((value) => {
+        result = value;
+      });
+
+      const request = httpMock.expectOne(
+        `${apiUrl}/products/product%2F1/favorite`
+      );
+      expect(request.request.method).toBe('POST');
+      request.flush({
+        success: true,
+        data: { productId: 'product/1', favorited: true },
+      });
+
+      expect(result).toEqual({ productId: 'product/1', favorited: true });
+    });
+  });
+
+  it('loads persisted favorites from the authenticated product API', () => {
+    let result: string[] | undefined;
+    service.getFavoriteProductIds().subscribe((value) => {
+      result = value;
+    });
+
+    const request = httpMock.expectOne(`${apiUrl}/products/favorites`);
+    expect(request.request.method).toBe('GET');
+    request.flush({ success: true, data: ['prod-1', 'prod-2'] });
+
+    expect(result).toEqual(['prod-1', 'prod-2']);
+  });
+
   describe('loading and error signals', () => {
     it('should set loading to true when fetching products', () => {
       expect(service.loading()).toBeFalsy();

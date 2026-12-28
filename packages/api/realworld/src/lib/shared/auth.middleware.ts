@@ -1,8 +1,10 @@
 import type { RequestHandler } from 'express';
 import type { ParamsDictionary } from 'express-serve-static-core';
 import type { ParsedQs } from 'qs';
+import { eq } from 'drizzle-orm';
 import { getTokenUserId, type AuthLocals } from './auth';
-import { query } from './database';
+import { getDatabase } from './database';
+import { profiles, roles, users } from './schema';
 import { asyncHandler } from './route-helpers';
 
 export type AuthRequestHandler = RequestHandler<
@@ -27,15 +29,21 @@ export const requireAuth: AuthRequestHandler = asyncHandler(async (req, res, nex
     return;
   }
 
-  const [user] = await query<NonNullable<AuthLocals['authUser']>>(
-    `SELECT account.id, account.username, account.email, profile.bio, profile.image,
-            role_definition.name AS role
-     FROM "user" AS account
-     JOIN "role" AS role_definition ON role_definition.id = account.role_id
-     LEFT JOIN "profile" AS profile ON profile.user_id = account.id
-     WHERE account.id = $1`,
-    [userId]
-  );
+  const database = await getDatabase();
+  const [user] = await database
+    .select({
+      id: users.id,
+      username: users.username,
+      email: users.email,
+      bio: profiles.bio,
+      image: profiles.image,
+      role: roles.name,
+    })
+    .from(users)
+    .innerJoin(roles, eq(users.roleId, roles.id))
+    .leftJoin(profiles, eq(profiles.userId, users.id))
+    .where(eq(users.id, userId))
+    .limit(1);
   if (!user) {
     res.status(401).json({ errors: { body: ['Invalid or expired token.'] } });
     return;
@@ -60,15 +68,21 @@ export const optionalAuth: AuthRequestHandler = asyncHandler(async (req, res, ne
     return;
   }
 
-  const [user] = await query<NonNullable<AuthLocals['authUser']>>(
-    `SELECT account.id, account.username, account.email, profile.bio, profile.image,
-            role_definition.name AS role
-     FROM "user" AS account
-     JOIN "role" AS role_definition ON role_definition.id = account.role_id
-     LEFT JOIN "profile" AS profile ON profile.user_id = account.id
-     WHERE account.id = $1`,
-    [userId]
-  );
+  const database = await getDatabase();
+  const [user] = await database
+    .select({
+      id: users.id,
+      username: users.username,
+      email: users.email,
+      bio: profiles.bio,
+      image: profiles.image,
+      role: roles.name,
+    })
+    .from(users)
+    .innerJoin(roles, eq(users.roleId, roles.id))
+    .leftJoin(profiles, eq(profiles.userId, users.id))
+    .where(eq(users.id, userId))
+    .limit(1);
   if (user) {
     res.locals.authUser = user;
     res.locals.token = token;

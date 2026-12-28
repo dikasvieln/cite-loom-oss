@@ -1,3 +1,4 @@
+import { count, eq } from 'drizzle-orm';
 import { Router } from 'express';
 import type { AuthRequestHandler } from '../shared/auth.middleware';
 import { requireAdmin, requireAuth } from '../shared/auth.middleware';
@@ -9,22 +10,20 @@ import {
   type PublicUser,
   verifyPassword,
 } from '../shared/auth';
-import { query, withTransaction } from '../shared/database';
+import {
+  issueRefreshToken,
+  revokeRefreshToken,
+  rotateRefreshToken,
+} from '../shared/refresh-sessions';
+import { getDatabase, withTransaction } from '../shared/database';
+import { profiles, roles, users } from '../shared/schema';
 import { asyncHandler, realWorldErrorHandler } from '../shared/route-helpers';
 
 const router = Router();
 
-interface UserWithPassword extends PublicUser {
-  password_hash: string;
-}
-
-type UserListItem = Pick<PublicUser, 'id' | 'username' | 'bio' | 'image'> &
-  Record<string, unknown>;
-type UserCount = { count: string } & Record<string, unknown>;
-
 function asRecord(value: unknown): Record<string, unknown> | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
+    ? value as Record<string, unknown>
     : undefined;
 }
 
@@ -67,7 +66,7 @@ function parseInteger(
     : undefined;
 }
 
-function publicUser(user: PublicUser, token: string) {
+function publicUser(user: PublicUser, token: string, refreshToken?: string) {
   return {
     id: user.id,
     username: user.username,
@@ -76,12 +75,28 @@ function publicUser(user: PublicUser, token: string) {
     image: user.image,
     role: user.role,
     token,
+    ...(refreshToken ? { refreshToken } : {}),
   };
 }
 
-/*
-* get list of users
-*/
+async function findPublicUser(userId: number): Promise<PublicUser | undefined> {
+  const database = await getDatabase();
+  const [user] = await database
+    .select({
+      id: users.id,
+      username: users.username,
+      email: users.email,
+      bio: profiles.bio,
+      image: profiles.image,
+      role: roles.name,
+    })
+    .from(users)
+    .innerJoin(roles, eq(users.roleId, roles.id))
+    .leftJoin(profiles, eq(profiles.userId, users.id))
+    .where(eq(users.id, userId))
+    .limit(1);
+  return user;
+}
 
 router.get(
   '/users',
@@ -93,22 +108,23 @@ router.get(
       return;
     }
 
-    const [users, countRows] = await Promise.all([
-      query<UserListItem>(
-        `SELECT account.id, account.username, profile.bio, profile.image
-         FROM "user" AS account
-         LEFT JOIN "profile" AS profile ON profile.user_id = account.id
-         ORDER BY account.id LIMIT $1 OFFSET $2`,
-        [limit, offset]
-      ),
-      query<UserCount>('SELECT COUNT(*)::text AS count FROM "user"'),
+    const database = await getDatabase();
+    const [listedUsers, [countRow]] = await Promise.all([
+      database
+        .select({
+          id: users.id,
+          username: users.username,
+          bio: profiles.bio,
+          image: profiles.image,
+        })
+        .from(users)
+        .leftJoin(profiles, eq(profiles.userId, users.id))
+        .orderBy(users.id)
+        .limit(limit)
+        .offset(offset),
+      database.select({ count: count() }).from(users),
     ]);
-    const count = countRows[0]?.count;
-    if (count === undefined) {
-      throw new Error('User count query returned no result.');
-    }
-
-    res.json({ users, usersCount: Number(count) });
+    res.json({ users: listedUsers, usersCount: countRow?.count ?? 0 });
   })
 );
 
@@ -132,27 +148,40 @@ router.post(
     assertJwtSecret();
     const passwordHash = await hashPassword(password);
     try {
-      const [user] = await query<PublicUser>(
-        `WITH created_user AS (
-           INSERT INTO "user" (username, email, password_hash, role_id)
-           SELECT $1, $2, $3, id FROM "role" WHERE name = 'user'
-           RETURNING id, username, email, role_id
-         ),
-         created_profile AS (
-           INSERT INTO "profile" (user_id)
-           SELECT id FROM created_user
-           RETURNING user_id, bio, image
-         )
-         SELECT created_user.id, created_user.username, created_user.email,
-                created_profile.bio, created_profile.image,
-                role_definition.name AS role
-         FROM created_user
-         JOIN created_profile ON created_profile.user_id = created_user.id
-         JOIN "role" AS role_definition
-           ON role_definition.id = created_user.role_id`,
-        [username, email, passwordHash]
-      );
-      res.status(201).json({ user: publicUser(user, createToken(user.id)) });
+      const user = await withTransaction(async (transaction) => {
+        const [userRole] = await transaction
+          .select({ id: roles.id })
+          .from(roles)
+          .where(eq(roles.name, 'user'))
+          .limit(1);
+        if (!userRole) {
+          throw new Error('The default user role is missing.');
+        }
+        const [created] = await transaction
+          .insert(users)
+          .values({ username, email, passwordHash, roleId: userRole.id })
+          .returning({ id: users.id });
+        await transaction.insert(profiles).values({ userId: created.id });
+        const [result] = await transaction
+          .select({
+            id: users.id,
+            username: users.username,
+            email: users.email,
+            bio: profiles.bio,
+            image: profiles.image,
+            role: roles.name,
+          })
+          .from(users)
+          .innerJoin(roles, eq(users.roleId, roles.id))
+          .leftJoin(profiles, eq(profiles.userId, users.id))
+          .where(eq(users.id, created.id))
+          .limit(1);
+        return result;
+      });
+      const refreshToken = await issueRefreshToken(user.id);
+      res.status(201).json({
+        user: publicUser(user, createToken(user.id), refreshToken),
+      });
     } catch (error) {
       if (isUniqueViolation(error)) {
         sendBodyError(res, 422, 'Email or username is already registered.');
@@ -176,21 +205,73 @@ router.post(
     }
 
     assertJwtSecret();
-    const [user] = await query<UserWithPassword>(
-      `SELECT account.id, account.username, account.email, profile.bio, profile.image,
-              role_definition.name AS role, account.password_hash
-       FROM "user" AS account
-       JOIN "role" AS role_definition ON role_definition.id = account.role_id
-       LEFT JOIN "profile" AS profile ON profile.user_id = account.id
-       WHERE account.email = $1`,
-      [email]
-    );
-    if (!user || !(await verifyPassword(password, user.password_hash))) {
+    const database = await getDatabase();
+    const [user] = await database
+      .select({
+        id: users.id,
+        username: users.username,
+        email: users.email,
+        bio: profiles.bio,
+        image: profiles.image,
+        role: roles.name,
+        passwordHash: users.passwordHash,
+      })
+      .from(users)
+      .innerJoin(roles, eq(users.roleId, roles.id))
+      .leftJoin(profiles, eq(profiles.userId, users.id))
+      .where(eq(users.email, email))
+      .limit(1);
+    if (!user || !(await verifyPassword(password, user.passwordHash))) {
       sendBodyError(res, 422, 'Email or password is invalid.');
       return;
     }
 
-    res.json({ user: publicUser(user, createToken(user.id)) });
+    const refreshToken = await issueRefreshToken(user.id);
+    res.json({ user: publicUser(user, createToken(user.id), refreshToken) });
+  })
+);
+
+router.post(
+  '/users/refresh',
+  asyncHandler(async (req, res) => {
+    const input = asRecord(asRecord(req.body)?.user);
+    const refreshToken =
+      typeof input?.refreshToken === 'string' ? input.refreshToken : undefined;
+    if (!refreshToken) {
+      sendBodyError(res, 422, 'A refresh token is required.');
+      return;
+    }
+
+    assertJwtSecret();
+    const rotated = await rotateRefreshToken(refreshToken);
+    if (!rotated) {
+      sendBodyError(res, 401, 'Refresh token is invalid, revoked, or expired.');
+      return;
+    }
+    const user = await findPublicUser(rotated.userId);
+    if (!user) {
+      await revokeRefreshToken(rotated.refreshToken);
+      sendBodyError(res, 401, 'Refresh token is invalid, revoked, or expired.');
+      return;
+    }
+    res.json({
+      user: publicUser(user, createToken(user.id), rotated.refreshToken),
+    });
+  })
+);
+
+router.post(
+  '/users/logout',
+  asyncHandler(async (req, res) => {
+    const input = asRecord(asRecord(req.body)?.user);
+    const refreshToken =
+      typeof input?.refreshToken === 'string' ? input.refreshToken : undefined;
+    if (!refreshToken) {
+      sendBodyError(res, 422, 'A refresh token is required.');
+      return;
+    }
+    await revokeRefreshToken(refreshToken);
+    res.sendStatus(204);
   })
 );
 
@@ -214,12 +295,7 @@ router.put(
       return;
     }
 
-    const accountAssignments: string[] = [];
-    const accountValues: unknown[] = [];
-    const addAccountUpdate = (column: string, value: string) => {
-      accountValues.push(value);
-      accountAssignments.push(`${column} = $${accountValues.length}`);
-    };
+    const accountUpdate: Partial<typeof users.$inferInsert> = {};
     let updateBio = false;
     let bio: string | null = null;
     let updateImage = false;
@@ -230,22 +306,21 @@ router.put(
         sendBodyError(res, 422, 'Email must be valid.');
         return;
       }
-      addAccountUpdate('email', input.email.trim().toLowerCase());
+      accountUpdate.email = input.email.trim().toLowerCase();
     }
     if (hasField(input, 'username')) {
       if (typeof input.username !== 'string' || !validUsername(input.username.trim())) {
         sendBodyError(res, 422, 'Username must be between 1 and 50 characters.');
         return;
       }
-      addAccountUpdate('username', input.username.trim());
+      accountUpdate.username = input.username.trim();
     }
     if (hasField(input, 'password')) {
       if (typeof input.password !== 'string' || !validPassword(input.password)) {
         sendBodyError(res, 422, 'Password must be 8-72 bytes.');
         return;
       }
-      accountValues.push(await hashPassword(input.password));
-      accountAssignments.push(`password_hash = $${accountValues.length}`);
+      accountUpdate.passwordHash = await hashPassword(input.password);
     }
     for (const field of ['bio', 'image'] as const) {
       if (hasField(input, field)) {
@@ -256,54 +331,69 @@ router.put(
         }
         if (field === 'bio') {
           updateBio = true;
-          bio = value;
+          bio = value as string | null;
         } else {
           updateImage = true;
-          image = value;
+          image = value as string | null;
         }
       }
     }
-    if (accountAssignments.length === 0 && !updateBio && !updateImage) {
+    if (Object.keys(accountUpdate).length === 0 && !updateBio && !updateImage) {
       sendBodyError(res, 422, 'Provide at least one supported field to update.');
       return;
     }
 
     assertJwtSecret();
     try {
-      const user = await withTransaction(async (client) => {
-        if (accountAssignments.length > 0) {
-          accountValues.push(currentUser.id);
-          const result = await client.query(
-            `UPDATE "user" SET ${accountAssignments.join(', ')}
-             WHERE id = $${accountValues.length}`,
-            accountValues
-          );
-          if (result.rowCount === 0) {
+      const user = await withTransaction(async (transaction) => {
+        if (Object.keys(accountUpdate).length > 0) {
+          const [updated] = await transaction
+            .update(users)
+            .set(accountUpdate)
+            .where(eq(users.id, currentUser.id))
+            .returning({ id: users.id });
+          if (!updated) {
             return undefined;
           }
         }
 
         if (updateBio || updateImage) {
-          await client.query(
-            `INSERT INTO "profile" AS current_profile (user_id, bio, image)
-             VALUES ($1, $2, $3)
-             ON CONFLICT (user_id) DO UPDATE SET
-               bio = CASE WHEN $4 THEN EXCLUDED.bio ELSE current_profile.bio END,
-               image = CASE WHEN $5 THEN EXCLUDED.image ELSE current_profile.image END`,
-            [currentUser.id, bio, image, updateBio, updateImage]
-          );
+          const [currentProfile] = await transaction
+            .select({ bio: profiles.bio, image: profiles.image })
+            .from(profiles)
+            .where(eq(profiles.userId, currentUser.id))
+            .limit(1);
+          await transaction
+            .insert(profiles)
+            .values({
+              userId: currentUser.id,
+              bio: updateBio ? bio : currentProfile?.bio ?? null,
+              image: updateImage ? image : currentProfile?.image ?? null,
+            })
+            .onConflictDoUpdate({
+              target: profiles.userId,
+              set: {
+                bio: updateBio ? bio : currentProfile?.bio ?? null,
+                image: updateImage ? image : currentProfile?.image ?? null,
+              },
+            });
         }
 
-        const result = await client.query<PublicUser>(
-          `SELECT account.id, account.username, account.email, profile.bio, profile.image,
-                  role_definition.name AS role
-           FROM "user" AS account
-           JOIN "role" AS role_definition ON role_definition.id = account.role_id
-           LEFT JOIN "profile" AS profile ON profile.user_id = account.id
-           WHERE account.id = $1`,
-          [currentUser.id]
-        );
-        return result.rows[0];
+        const [updatedUser] = await transaction
+          .select({
+            id: users.id,
+            username: users.username,
+            email: users.email,
+            bio: profiles.bio,
+            image: profiles.image,
+            role: roles.name,
+          })
+          .from(users)
+          .innerJoin(roles, eq(users.roleId, roles.id))
+          .leftJoin(profiles, eq(profiles.userId, users.id))
+          .where(eq(users.id, currentUser.id))
+          .limit(1);
+        return updatedUser;
       });
       if (!user) {
         sendBodyError(res, 404, 'User not found.');
@@ -344,28 +434,39 @@ router.put(
       return;
     }
 
-    const user = await withTransaction(async (client) => {
-      const update = await client.query(
-        `UPDATE "user"
-         SET role_id = (SELECT id FROM "role" WHERE name = $1)
-         WHERE id = $2
-         RETURNING id`,
-        [role, targetId]
-      );
-      if (update.rowCount === 0) {
+    const user = await withTransaction(async (transaction) => {
+      const [roleRow] = await transaction
+        .select({ id: roles.id })
+        .from(roles)
+        .where(eq(roles.name, role))
+        .limit(1);
+      if (!roleRow) {
+        return undefined;
+      }
+      const [updated] = await transaction
+        .update(users)
+        .set({ roleId: roleRow.id })
+        .where(eq(users.id, targetId))
+        .returning({ id: users.id });
+      if (!updated) {
         return undefined;
       }
 
-      const result = await client.query<PublicUser>(
-        `SELECT account.id, account.username, account.email, profile.bio, profile.image,
-                role_definition.name AS role
-         FROM "user" AS account
-         JOIN "role" AS role_definition ON role_definition.id = account.role_id
-         LEFT JOIN "profile" AS profile ON profile.user_id = account.id
-         WHERE account.id = $1`,
-        [targetId]
-      );
-      return result.rows[0];
+      const [result] = await transaction
+        .select({
+          id: users.id,
+          username: users.username,
+          email: users.email,
+          bio: profiles.bio,
+          image: profiles.image,
+          role: roles.name,
+        })
+        .from(users)
+        .innerJoin(roles, eq(users.roleId, roles.id))
+        .leftJoin(profiles, eq(profiles.userId, users.id))
+        .where(eq(users.id, targetId))
+        .limit(1);
+      return result;
     });
     if (!user) {
       sendBodyError(res, 404, 'User not found.');

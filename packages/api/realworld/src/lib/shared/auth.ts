@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import jwt, { type JwtPayload } from 'jsonwebtoken';
+import type { AuthenticatedPrincipal } from '@org/shared/auth-contracts';
 
 const passwordRounds = 12;
 
@@ -13,6 +14,16 @@ export type PublicUser = {
   image: string | null;
   role: UserRole;
 } & Record<string, unknown>;
+
+export function toAuthenticatedPrincipal(
+  user: Pick<PublicUser, 'id' | 'username' | 'role'>
+): AuthenticatedPrincipal {
+  return {
+    id: String(user.id),
+    username: user.username,
+    roles: [user.role],
+  };
+}
 
 export interface AuthLocals {
   authUser?: PublicUser;

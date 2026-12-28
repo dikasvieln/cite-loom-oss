@@ -1,5 +1,7 @@
+import { asc, eq } from 'drizzle-orm';
 import { Router } from 'express';
-import { query } from '../shared/database';
+import { getDatabase } from '../shared/database';
+import { articleTags, tags as tagTable } from '../shared/schema';
 import { asyncHandler, realWorldErrorHandler } from '../shared/route-helpers';
 
 const router = Router();
@@ -7,12 +9,12 @@ const router = Router();
 router.get(
   '/tags',
   asyncHandler(async (_req, res) => {
-    const tags = await query<{ name: string } & Record<string, unknown>>(
-      `SELECT DISTINCT tag.name
-       FROM "tag" AS tag
-       JOIN "article_tag" AS article_tag ON article_tag.tag_id = tag.id
-       ORDER BY tag.name`
-    );
+    const database = await getDatabase();
+    const tags = await database
+      .selectDistinct({ name: tagTable.name })
+      .from(tagTable)
+      .innerJoin(articleTags, eq(articleTags.tagId, tagTable.id))
+      .orderBy(asc(tagTable.name));
     res.json({ tags: tags.map(({ name }) => name) });
   })
 );

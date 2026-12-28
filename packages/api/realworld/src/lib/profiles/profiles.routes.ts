@@ -1,38 +1,50 @@
+import { and, eq } from 'drizzle-orm';
 import { Router } from 'express';
 import { optionalAuth, requireAuth } from '../shared/auth.middleware';
-import { query } from '../shared/database';
+import { getDatabase } from '../shared/database';
+import { follows, profiles, users } from '../shared/schema';
 import { asyncHandler, realWorldErrorHandler } from '../shared/route-helpers';
 
 const router = Router();
-
-interface Profile {
-  username: string;
-  bio: string | null;
-  image: string | null;
-}
 
 router.get(
   '/profiles/:username',
   optionalAuth,
   asyncHandler(async (req, res) => {
-    const viewerId = res.locals.authUser?.id ?? 0;
-    const [profile] = await query<Profile & Record<string, unknown>>(
-      `SELECT account.username, profile.bio, profile.image,
-              EXISTS (
-                SELECT 1 FROM "follow"
-                WHERE follower_id = $2 AND followed_id = account.id
-              ) AS following
-       FROM "user" AS account
-       LEFT JOIN "profile" AS profile ON profile.user_id = account.id
-       WHERE account.username = $1`,
-      [req.params.username, viewerId]
-    );
+    const database = await getDatabase();
+    const [profile] = await database
+      .select({
+        id: users.id,
+        username: users.username,
+        bio: profiles.bio,
+        image: profiles.image,
+      })
+      .from(users)
+      .leftJoin(profiles, eq(profiles.userId, users.id))
+      .where(eq(users.username, req.params.username))
+      .limit(1);
     if (!profile) {
       res.status(404).json({ errors: { body: ['Profile not found.'] } });
       return;
     }
 
-    res.json({ profile: { ...profile, following: Boolean(profile.following) } });
+    const viewerId = res.locals.authUser?.id ?? 0;
+    const [following] =
+      viewerId === 0
+        ? []
+        : await database
+            .select({ id: follows.followedId })
+            .from(follows)
+            .where(and(eq(follows.followerId, viewerId), eq(follows.followedId, profile.id)))
+            .limit(1);
+    res.json({
+      profile: {
+        username: profile.username,
+        bio: profile.bio,
+        image: profile.image,
+        following: Boolean(following),
+      },
+    });
   })
 );
 
@@ -46,26 +58,30 @@ router.post(
       return;
     }
 
-    await query(
-      `INSERT INTO "follow" (follower_id, followed_id)
-       SELECT $1, account.id FROM "user" AS account
-       WHERE account.username = $2
-       ON CONFLICT (follower_id, followed_id) DO NOTHING`,
-      [viewer.id, req.params.username]
-    );
-
-    const [updatedProfile] = await query<Profile & Record<string, unknown>>(
-      `SELECT account.username, profile.bio, profile.image, TRUE AS following
-       FROM "user" AS account
-       LEFT JOIN "profile" AS profile ON profile.user_id = account.id
-       WHERE account.username = $1`,
-      [req.params.username]
-    );
-    if (!updatedProfile) {
+    const database = await getDatabase();
+    const [profile] = await database
+      .select({ id: users.id, username: users.username, bio: profiles.bio, image: profiles.image })
+      .from(users)
+      .leftJoin(profiles, eq(profiles.userId, users.id))
+      .where(eq(users.username, req.params.username))
+      .limit(1);
+    if (!profile) {
       res.status(404).json({ errors: { body: ['Profile not found.'] } });
       return;
     }
-    res.json({ profile: updatedProfile });
+
+    await database
+      .insert(follows)
+      .values({ followerId: viewer.id, followedId: profile.id })
+      .onConflictDoNothing();
+    res.json({
+      profile: {
+        username: profile.username,
+        bio: profile.bio,
+        image: profile.image,
+        following: true,
+      },
+    });
   })
 );
 
@@ -79,22 +95,21 @@ router.delete(
       return;
     }
 
-    const [profile] = await query<Profile & Record<string, unknown>>(
-      `SELECT account.id, account.username, profile.bio, profile.image
-       FROM "user" AS account
-       LEFT JOIN "profile" AS profile ON profile.user_id = account.id
-       WHERE account.username = $1`,
-      [req.params.username]
-    );
+    const database = await getDatabase();
+    const [profile] = await database
+      .select({ id: users.id, username: users.username, bio: profiles.bio, image: profiles.image })
+      .from(users)
+      .leftJoin(profiles, eq(profiles.userId, users.id))
+      .where(eq(users.username, req.params.username))
+      .limit(1);
     if (!profile) {
       res.status(404).json({ errors: { body: ['Profile not found.'] } });
       return;
     }
 
-    await query(
-      'DELETE FROM "follow" WHERE follower_id = $1 AND followed_id = $2',
-      [viewer.id, profile.id]
-    );
+    await database
+      .delete(follows)
+      .where(and(eq(follows.followerId, viewer.id), eq(follows.followedId, profile.id)));
     res.json({
       profile: {
         username: profile.username,

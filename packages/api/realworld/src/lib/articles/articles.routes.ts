@@ -1,71 +1,31 @@
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  inArray,
+  ne,
+} from 'drizzle-orm';
 import { Router, type Response } from 'express';
-import type { PoolClient, QueryResultRow } from 'pg';
+import type { Database, DatabaseTransaction } from '../shared/database';
+import { getDatabase } from '../shared/database';
 import { optionalAuth, requireAuth } from '../shared/auth.middleware';
-import { query, withTransaction } from '../shared/database';
+import {
+  articles,
+  articleTags,
+  favorites,
+  follows,
+  profiles,
+  tags,
+  users,
+} from '../shared/schema';
 import { asyncHandler, realWorldErrorHandler } from '../shared/route-helpers';
 
 const router = Router();
 
-interface ArticleRow extends QueryResultRow {
-  id: number;
-  slug: string;
-  title: string;
-  description: string;
-  body: string;
-  createdAt: string;
-  updatedAt: string;
-  tagList: string[];
-  favorited: boolean;
-  favoritesCount: number;
-  authorUsername: string;
-  authorBio: string | null;
-  authorImage: string | null;
-  authorFollowing: boolean;
-  total?: number;
-}
-
-const articleSelect = `
-  SELECT article.id, article.slug, article.title, article.description, article.body,
-         article.created_at AS "createdAt", article.updated_at AS "updatedAt",
-         ARRAY(
-           SELECT tag.name FROM "article_tag" AS article_tag
-           JOIN "tag" AS tag ON tag.id = article_tag.tag_id
-           WHERE article_tag.article_id = article.id ORDER BY tag.name
-         ) AS "tagList",
-         EXISTS (
-           SELECT 1 FROM "favorite" AS favorite
-           WHERE favorite.article_id = article.id AND favorite.user_id = $1
-         ) AS favorited,
-         (SELECT COUNT(*)::int FROM "favorite" WHERE article_id = article.id) AS "favoritesCount",
-         account.username AS "authorUsername", profile.bio AS "authorBio",
-         profile.image AS "authorImage",
-         EXISTS (
-           SELECT 1 FROM "follow"
-           WHERE follower_id = $1 AND followed_id = account.id
-         ) AS "authorFollowing"
-  FROM "article" AS article
-  JOIN "user" AS account ON account.id = article.author_id
-  LEFT JOIN "profile" AS profile ON profile.user_id = account.id`;
-
-function formatArticle(article: ArticleRow) {
-  return {
-    slug: article.slug,
-    title: article.title,
-    description: article.description,
-    body: article.body,
-    tagList: article.tagList,
-    createdAt: article.createdAt,
-    updatedAt: article.updatedAt,
-    favorited: article.favorited,
-    favoritesCount: article.favoritesCount,
-    author: {
-      username: article.authorUsername,
-      bio: article.authorBio,
-      image: article.authorImage,
-      following: article.authorFollowing,
-    },
-  };
-}
+type ArticleDatabase = Database | DatabaseTransaction;
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -112,32 +72,142 @@ function validTags(value: unknown): string[] | undefined {
   return [...new Set(value.map((tag: string) => tag.trim()))];
 }
 
-async function replaceTags(client: PoolClient, articleId: number, tags: string[]): Promise<void> {
-  await client.query('DELETE FROM "article_tag" WHERE article_id = $1', [articleId]);
-  for (const name of tags) {
-    const result = await client.query<{ id: number }>(
-      `INSERT INTO "tag" (name) VALUES ($1)
-       ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
-       RETURNING id`,
-      [name]
-    );
-    const tagId = result.rows[0]?.id;
-    if (tagId === undefined) {
-      throw new Error('Tag insert did not return an id.');
-    }
-    await client.query(
-      'INSERT INTO "article_tag" (article_id, tag_id) VALUES ($1, $2)',
-      [articleId, tagId]
-    );
-  }
+function formatArticle(article: {
+  slug: string;
+  title: string;
+  description: string;
+  body: string;
+  tagList: string[];
+  createdAt: Date;
+  updatedAt: Date;
+  favorited: boolean;
+  favoritesCount: number;
+  authorUsername: string;
+  authorBio: string | null;
+  authorImage: string | null;
+  authorFollowing: boolean;
+}) {
+  return {
+    slug: article.slug,
+    title: article.title,
+    description: article.description,
+    body: article.body,
+    tagList: article.tagList,
+    createdAt: article.createdAt.toISOString(),
+    updatedAt: article.updatedAt.toISOString(),
+    favorited: article.favorited,
+    favoritesCount: article.favoritesCount,
+    author: {
+      username: article.authorUsername,
+      bio: article.authorBio,
+      image: article.authorImage,
+      following: article.authorFollowing,
+    },
+  };
 }
 
-async function getArticle(slug: string, viewerId: number): Promise<ArticleRow | undefined> {
-  const [article] = await query<ArticleRow>(
-    `${articleSelect} WHERE article.slug = $2`,
-    [viewerId, slug]
+const articleSelection = {
+  id: articles.id,
+  slug: articles.slug,
+  title: articles.title,
+  description: articles.description,
+  body: articles.body,
+  authorId: articles.authorId,
+  createdAt: articles.createdAt,
+  updatedAt: articles.updatedAt,
+  authorUsername: users.username,
+  authorBio: profiles.bio,
+  authorImage: profiles.image,
+};
+
+type ArticleRecord = Awaited<ReturnType<typeof selectArticles>>[number];
+
+function selectArticles(database: ArticleDatabase) {
+  return database
+    .select(articleSelection)
+    .from(articles)
+    .innerJoin(users, eq(users.id, articles.authorId))
+    .leftJoin(profiles, eq(profiles.userId, users.id));
+}
+
+async function formatArticles(
+  database: ArticleDatabase,
+  rows: ArticleRecord[],
+  viewerId: number
+) {
+  if (rows.length === 0) {
+    return [];
+  }
+
+  const articleIds = rows.map(({ id }) => id);
+  const authorIds = [...new Set(rows.map(({ authorId }) => authorId))];
+  const [tagRows, favoriteCounts, viewerFavorites, followedAuthors] = await Promise.all([
+    database
+      .select({ articleId: articleTags.articleId, name: tags.name })
+      .from(articleTags)
+      .innerJoin(tags, eq(tags.id, articleTags.tagId))
+      .where(inArray(articleTags.articleId, articleIds))
+      .orderBy(asc(tags.name)),
+    database
+      .select({ articleId: favorites.articleId, count: count() })
+      .from(favorites)
+      .where(inArray(favorites.articleId, articleIds))
+      .groupBy(favorites.articleId),
+    viewerId === 0
+      ? Promise.resolve([])
+      : database
+          .select({ articleId: favorites.articleId })
+          .from(favorites)
+          .where(and(inArray(favorites.articleId, articleIds), eq(favorites.userId, viewerId))),
+    viewerId === 0
+      ? Promise.resolve([])
+      : database
+          .select({ followedId: follows.followedId })
+          .from(follows)
+          .where(and(eq(follows.followerId, viewerId), inArray(follows.followedId, authorIds))),
+  ]);
+  const articleTagList = new Map<number, string[]>();
+  for (const tag of tagRows) {
+    const list = articleTagList.get(tag.articleId) ?? [];
+    list.push(tag.name);
+    articleTagList.set(tag.articleId, list);
+  }
+  const counts = new Map(favoriteCounts.map(({ articleId, count: total }) => [articleId, total]));
+  const favoritedIds = new Set(viewerFavorites.map(({ articleId }) => articleId));
+  const followedIds = new Set(followedAuthors.map(({ followedId }) => followedId));
+
+  return rows.map((row) =>
+    formatArticle({
+      slug: row.slug,
+      title: row.title,
+      description: row.description,
+      body: row.body,
+      tagList: articleTagList.get(row.id) ?? [],
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      favorited: favoritedIds.has(row.id),
+      favoritesCount: counts.get(row.id) ?? 0,
+      authorUsername: row.authorUsername,
+      authorBio: row.authorBio,
+      authorImage: row.authorImage,
+      authorFollowing: followedIds.has(row.authorId),
+    })
   );
-  return article;
+}
+
+async function getArticle(
+  database: ArticleDatabase,
+  slug: string,
+  viewerId: number
+) {
+  const [article] = await selectArticles(database)
+    .where(eq(articles.slug, slug))
+    .limit(1);
+  if (!article) {
+    return undefined;
+  }
+  const [formatted] = await formatArticles(database, [article], viewerId);
+  return formatted;
 }
 
 function sendPaginationError(res: Response): void {
@@ -157,28 +227,31 @@ router.get(
       return;
     }
 
-    const rows = await query<ArticleRow>(
-      `${articleSelect}
-       WHERE EXISTS (
-         SELECT 1 FROM "follow"
-         WHERE follower_id = $1 AND followed_id = article.author_id
-       )
-       ORDER BY article.created_at DESC, article.id DESC
-       LIMIT $2 OFFSET $3`,
-      [res.locals.authUser?.id, limit, offset]
+    const database = await getDatabase();
+    const viewerId = res.locals.authUser?.id ?? 0;
+    const feedFilter = exists(
+      database
+        .select({ followedId: follows.followedId })
+        .from(follows)
+        .where(
+          and(
+            eq(follows.followerId, viewerId),
+            eq(follows.followedId, articles.authorId)
+          )
+        )
     );
-    const [countRow] = await query<{ count: string } & QueryResultRow>(
-      `SELECT COUNT(*)::text AS count
-       FROM "article" AS article
-       WHERE EXISTS (
-         SELECT 1 FROM "follow"
-         WHERE follower_id = $1 AND followed_id = article.author_id
-       )`,
-      [res.locals.authUser?.id]
-    );
+    const rows = await selectArticles(database)
+      .where(feedFilter)
+      .orderBy(desc(articles.createdAt), desc(articles.id))
+      .limit(limit)
+      .offset(offset);
+    const [countRow] = await database
+      .select({ count: count() })
+      .from(articles)
+      .where(feedFilter);
     res.json({
-      articles: rows.map(formatArticle),
-      articlesCount: Number(countRow?.count ?? 0),
+      articles: await formatArticles(database, rows, viewerId),
+      articlesCount: countRow?.count ?? 0,
     });
   })
 );
@@ -197,43 +270,49 @@ router.get(
     const tag = queryValue(req.query.tag);
     const author = queryValue(req.query.author);
     const favorited = queryValue(req.query.favorited);
-    const rows = await query<ArticleRow>(
-      `${articleSelect}
-       WHERE ($2::text IS NULL OR EXISTS (
-         SELECT 1 FROM "article_tag" AS filter_article_tag
-         JOIN "tag" AS filter_tag ON filter_tag.id = filter_article_tag.tag_id
-         WHERE filter_article_tag.article_id = article.id AND filter_tag.name = $2
-       ))
-       AND ($3::text IS NULL OR account.username = $3)
-       AND ($4::text IS NULL OR EXISTS (
-         SELECT 1 FROM "favorite" AS filter_favorite
-         JOIN "user" AS favorite_user ON favorite_user.id = filter_favorite.user_id
-         WHERE filter_favorite.article_id = article.id AND favorite_user.username = $4
-       ))
-       ORDER BY article.created_at DESC, article.id DESC
-       LIMIT $5 OFFSET $6`,
-      [res.locals.authUser?.id ?? 0, tag ?? null, author ?? null, favorited ?? null, limit, offset]
+    const database = await getDatabase();
+    const conditions = [];
+    if (tag) {
+      conditions.push(
+        exists(
+          database
+            .select({ articleId: articleTags.articleId })
+            .from(articleTags)
+            .innerJoin(tags, eq(tags.id, articleTags.tagId))
+            .where(and(eq(articleTags.articleId, articles.id), eq(tags.name, tag)))
+        )
+      );
+    }
+    if (author) {
+      conditions.push(eq(users.username, author));
+    }
+    if (favorited) {
+      conditions.push(
+        exists(
+          database
+            .select({ articleId: favorites.articleId })
+            .from(favorites)
+            .innerJoin(users, eq(users.id, favorites.userId))
+            .where(and(eq(favorites.articleId, articles.id), eq(users.username, favorited)))
+        )
+      );
+    }
+    const where = conditions.length ? and(...conditions) : undefined;
+    const rows = await selectArticles(database)
+      .where(where)
+      .orderBy(desc(articles.createdAt), desc(articles.id))
+      .limit(limit)
+      .offset(offset);
+    const countQuery = database.select({ count: count() }).from(articles).innerJoin(
+      users,
+      eq(users.id, articles.authorId)
     );
-    const [countRow] = await query<{ count: string } & QueryResultRow>(
-      `SELECT COUNT(*)::text AS count
-       FROM "article" AS article
-       JOIN "user" AS account ON account.id = article.author_id
-       WHERE ($1::text IS NULL OR EXISTS (
-         SELECT 1 FROM "article_tag" AS article_tag
-         JOIN "tag" AS tag ON tag.id = article_tag.tag_id
-         WHERE article_tag.article_id = article.id AND tag.name = $1
-       ))
-       AND ($2::text IS NULL OR account.username = $2)
-       AND ($3::text IS NULL OR EXISTS (
-         SELECT 1 FROM "favorite" AS favorite
-         JOIN "user" AS favorite_user ON favorite_user.id = favorite.user_id
-         WHERE favorite.article_id = article.id AND favorite_user.username = $3
-       ))`,
-      [tag ?? null, author ?? null, favorited ?? null]
-    );
+    const [countRow] = where
+      ? await countQuery.where(where)
+      : await countQuery;
     res.json({
-      articles: rows.map(formatArticle),
-      articlesCount: Number(countRow?.count ?? 0),
+      articles: await formatArticles(database, rows, res.locals.authUser?.id ?? 0),
+      articlesCount: countRow?.count ?? 0,
     });
   })
 );
@@ -242,12 +321,13 @@ router.get(
   '/articles/:slug',
   optionalAuth,
   asyncHandler(async (req, res) => {
-    const article = await getArticle(req.params.slug, res.locals.authUser?.id ?? 0);
+    const database = await getDatabase();
+    const article = await getArticle(database, req.params.slug, res.locals.authUser?.id ?? 0);
     if (!article) {
       res.status(404).json({ errors: { body: ['Article not found.'] } });
       return;
     }
-    res.json({ article: formatArticle(article) });
+    res.json({ article });
   })
 );
 
@@ -259,40 +339,73 @@ router.post(
     const title = typeof input?.title === 'string' ? input.title.trim() : '';
     const description = typeof input?.description === 'string' ? input.description.trim() : '';
     const body = typeof input?.body === 'string' ? input.body : '';
-    const tags = validTags(input?.tagList);
-    if (!input || !title || !description || !body || tags === undefined) {
+    const tagList = validTags(input?.tagList);
+    if (!input || !title || !description || !body || tagList === undefined) {
       res.status(422).json({ errors: { body: ['Provide a title, description, body, and valid tag list.'] } });
       return;
     }
 
-    const article = await withTransaction(async (client) => {
+    const database = await getDatabase();
+    const createdArticle = await database.transaction(async (transaction) => {
       const slugBase = slugify(title);
       for (let suffix = 0; suffix < 100; suffix++) {
         const slug = suffix === 0 ? slugBase : `${slugBase}-${suffix + 1}`;
-        const result = await client.query<{ id: number }>(
-          `INSERT INTO "article" (slug, title, description, body, author_id)
-           VALUES ($1, $2, $3, $4, $5)
-           ON CONFLICT (slug) DO NOTHING
-           RETURNING id`,
-          [slug, title, description, body, res.locals.authUser?.id]
-        );
-        const articleId = result.rows[0]?.id;
-        if (articleId === undefined) {
+        const [created] = await transaction
+          .insert(articles)
+          .values({
+            slug,
+            title,
+            description,
+            body,
+            authorId: res.locals.authUser?.id as number,
+          })
+          .onConflictDoNothing({ target: articles.slug })
+          .returning({ id: articles.id });
+        if (!created) {
           continue;
         }
-        await replaceTags(client, articleId, tags);
-        const created = await client.query<ArticleRow>(
-          `${articleSelect} WHERE article.id = $2`,
-          [res.locals.authUser?.id, articleId]
-        );
-        return created.rows[0];
+        await replaceTags(transaction, created.id, tagList);
+        return { id: created.id, slug };
       }
       throw new Error('Unable to allocate a unique article slug.');
     });
-
-    res.status(201).json({ article: formatArticle(article) });
+    const article = await getArticle(
+      database,
+      createdArticle.slug,
+      res.locals.authUser?.id ?? 0
+    );
+    if (!article) {
+      throw new Error('Created article was not found.');
+    }
+    res.status(201).json({ article });
   })
 );
+
+async function replaceTags(
+  transaction: DatabaseTransaction,
+  articleId: number,
+  tagNames: string[]
+): Promise<void> {
+  await transaction.delete(articleTags).where(eq(articleTags.articleId, articleId));
+  for (const name of tagNames) {
+    const [inserted] = await transaction
+      .insert(tags)
+      .values({ name })
+      .onConflictDoNothing({ target: tags.name })
+      .returning({ id: tags.id });
+    const [tag] = inserted
+      ? [inserted]
+      : await transaction
+          .select({ id: tags.id })
+          .from(tags)
+          .where(eq(tags.name, name))
+          .limit(1);
+    await transaction
+      .insert(articleTags)
+      .values({ articleId, tagId: tag.id })
+      .onConflictDoNothing();
+  }
+}
 
 router.put(
   '/articles/:slug',
@@ -303,20 +416,16 @@ router.put(
       res.status(422).json({ errors: { body: ['Provide an article object to update.'] } });
       return;
     }
-    const assignments: string[] = [];
-    const values: unknown[] = [];
+    const updates: Partial<typeof articles.$inferInsert> = {};
     const hasTitle = Object.prototype.hasOwnProperty.call(input, 'title');
-    const newTitle = typeof input.title === 'string' ? input.title.trim() : '';
-    const add = (column: string, value: string) => {
-      values.push(value);
-      assignments.push(`${column} = $${values.length}`);
-    };
-    if (Object.prototype.hasOwnProperty.call(input, 'title')) {
+    let newTitle = '';
+    if (hasTitle) {
       if (typeof input.title !== 'string' || !input.title.trim()) {
         res.status(422).json({ errors: { body: ['Title cannot be empty.'] } });
         return;
       }
-      add('title', input.title.trim());
+      newTitle = input.title.trim();
+      updates.title = newTitle;
     }
     for (const field of ['description', 'body'] as const) {
       if (Object.prototype.hasOwnProperty.call(input, field)) {
@@ -324,72 +433,65 @@ router.put(
           res.status(422).json({ errors: { body: [`${field} cannot be empty.`] } });
           return;
         }
-        add(field, input[field]);
+        updates[field] = input[field] as string;
       }
     }
     const hasTagList = Object.prototype.hasOwnProperty.call(input, 'tagList');
-    const tags = hasTagList ? validTags(input.tagList) : undefined;
-    if (hasTagList && tags === undefined) {
+    const tagList = hasTagList ? validTags(input.tagList) : undefined;
+    if (hasTagList && tagList === undefined) {
       res.status(422).json({ errors: { body: ['Tag list is invalid.'] } });
       return;
     }
-    if (assignments.length === 0 && tags === undefined) {
+    if (Object.keys(updates).length === 0 && tagList === undefined) {
       res.status(422).json({ errors: { body: ['Provide at least one supported field to update.'] } });
       return;
     }
 
-    const outcome = await withTransaction(async (client) => {
-      const existing = await client.query<{ id: number; author_id: number; slug: string }>(
-        'SELECT id, author_id, slug FROM "article" WHERE slug = $1 FOR UPDATE',
-        [req.params.slug]
-      );
-      const current = existing.rows[0];
+    const database = await getDatabase();
+    const outcome = await database.transaction(async (transaction) => {
+      const [current] = await transaction
+        .select({ id: articles.id, authorId: articles.authorId })
+        .from(articles)
+        .where(eq(articles.slug, req.params.slug))
+        .limit(1)
+        .for('update');
       if (!current) {
         return { kind: 'missing' as const };
       }
-      if (current.author_id !== res.locals.authUser?.id) {
+      if (current.authorId !== res.locals.authUser?.id) {
         return { kind: 'forbidden' as const };
       }
+
       if (hasTitle) {
         const slugBase = slugify(newTitle);
         let uniqueSlug: string | undefined;
         for (let suffix = 0; suffix < 100; suffix++) {
           const candidate = suffix === 0 ? slugBase : `${slugBase}-${suffix + 1}`;
-          const conflict = await client.query(
-            'SELECT 1 FROM "article" WHERE slug = $1 AND id <> $2',
-            [candidate, current.id]
-          );
-          if (conflict.rowCount === 0) {
+          const [conflict] = await transaction
+            .select({ id: articles.id })
+            .from(articles)
+            .where(and(eq(articles.slug, candidate), ne(articles.id, current.id)))
+            .limit(1);
+          if (!conflict) {
             uniqueSlug = candidate;
             break;
           }
         }
-        if (uniqueSlug === undefined) {
+        if (!uniqueSlug) {
           throw new Error('Unable to allocate a unique article slug.');
         }
-        add('slug', uniqueSlug);
+        updates.slug = uniqueSlug;
       }
-      if (assignments.length > 0) {
-        values.push(current.id);
-        const update = await client.query(
-          `UPDATE "article" SET ${assignments.join(', ')}, updated_at = NOW()
-           WHERE id = $${values.length}`,
-          values
-        );
-        if (update.rowCount === 0) {
-          return { kind: 'missing' as const };
-        }
+      if (Object.keys(updates).length > 0) {
+        await transaction
+          .update(articles)
+          .set({ ...updates, updatedAt: new Date() })
+          .where(eq(articles.id, current.id));
       }
-      if (tags !== undefined) {
-        await replaceTags(client, current.id, tags);
+      if (tagList !== undefined) {
+        await replaceTags(transaction, current.id, tagList);
       }
-      const updated = await client.query<ArticleRow>(
-        `${articleSelect} WHERE article.id = $2`,
-        [res.locals.authUser?.id, current.id]
-      );
-      return updated.rows[0]
-        ? { kind: 'updated' as const, article: updated.rows[0] }
-        : { kind: 'missing' as const };
+      return { kind: 'updated' as const, id: current.id };
     });
     if (outcome.kind === 'missing') {
       res.status(404).json({ errors: { body: ['Article not found.'] } });
@@ -399,27 +501,45 @@ router.put(
       res.status(403).json({ errors: { body: ['You cannot update this article.'] } });
       return;
     }
-    res.json({ article: formatArticle(outcome.article) });
+    const article = await getArticle(database, req.params.slug, res.locals.authUser?.id ?? 0);
+    const updatedArticle =
+      article ?? await getArticleById(database, outcome.id, res.locals.authUser?.id ?? 0);
+    if (!updatedArticle) {
+      res.status(404).json({ errors: { body: ['Article not found.'] } });
+      return;
+    }
+    res.json({ article: updatedArticle });
   })
 );
+
+async function getArticleById(database: Database, articleId: number, viewerId: number) {
+  const [article] = await selectArticles(database).where(eq(articles.id, articleId)).limit(1);
+  if (!article) {
+    return undefined;
+  }
+  const [formatted] = await formatArticles(database, [article], viewerId);
+  return formatted;
+}
 
 router.delete(
   '/articles/:slug',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const [article] = await query<{ id: number; author_id: number } & QueryResultRow>(
-      'SELECT id, author_id FROM "article" WHERE slug = $1',
-      [req.params.slug]
-    );
+    const database = await getDatabase();
+    const [article] = await database
+      .select({ id: articles.id, authorId: articles.authorId })
+      .from(articles)
+      .where(eq(articles.slug, req.params.slug))
+      .limit(1);
     if (!article) {
       res.status(404).json({ errors: { body: ['Article not found.'] } });
       return;
     }
-    if (article.author_id !== res.locals.authUser?.id) {
+    if (article.authorId !== res.locals.authUser?.id) {
       res.status(403).json({ errors: { body: ['You cannot delete this article.'] } });
       return;
     }
-    await query('DELETE FROM "article" WHERE id = $1', [article.id]);
+    await database.delete(articles).where(eq(articles.id, article.id));
     res.sendStatus(204);
   })
 );
@@ -428,18 +548,22 @@ router.post(
   '/articles/:slug/favorite',
   requireAuth,
   asyncHandler(async (req, res) => {
-    await query(
-      `INSERT INTO "favorite" (article_id, user_id)
-       SELECT article.id, $1 FROM "article" AS article WHERE article.slug = $2
-       ON CONFLICT (article_id, user_id) DO NOTHING`,
-      [res.locals.authUser?.id, req.params.slug]
-    );
-    const article = await getArticle(req.params.slug, res.locals.authUser?.id ?? 0);
+    const database = await getDatabase();
+    const [article] = await database
+      .select({ id: articles.id })
+      .from(articles)
+      .where(eq(articles.slug, req.params.slug))
+      .limit(1);
     if (!article) {
       res.status(404).json({ errors: { body: ['Article not found.'] } });
       return;
     }
-    res.json({ article: formatArticle(article) });
+    await database
+      .insert(favorites)
+      .values({ articleId: article.id, userId: res.locals.authUser?.id as number })
+      .onConflictDoNothing();
+    const updated = await getArticle(database, req.params.slug, res.locals.authUser?.id ?? 0);
+    res.json({ article: updated });
   })
 );
 
@@ -447,19 +571,26 @@ router.delete(
   '/articles/:slug/favorite',
   requireAuth,
   asyncHandler(async (req, res) => {
-    await query(
-      `DELETE FROM "favorite"
-       WHERE user_id = $1 AND article_id = (
-         SELECT id FROM "article" WHERE slug = $2
-       )`,
-      [res.locals.authUser?.id, req.params.slug]
-    );
-    const article = await getArticle(req.params.slug, res.locals.authUser?.id ?? 0);
+    const database = await getDatabase();
+    const [article] = await database
+      .select({ id: articles.id })
+      .from(articles)
+      .where(eq(articles.slug, req.params.slug))
+      .limit(1);
     if (!article) {
       res.status(404).json({ errors: { body: ['Article not found.'] } });
       return;
     }
-    res.json({ article: formatArticle(article) });
+    await database
+      .delete(favorites)
+      .where(
+        and(
+          eq(favorites.userId, res.locals.authUser?.id as number),
+          eq(favorites.articleId, article.id)
+        )
+      );
+    const updated = await getArticle(database, req.params.slug, res.locals.authUser?.id ?? 0);
+    res.json({ article: updated });
   })
 );
 

@@ -1,29 +1,7 @@
 <script setup lang="ts">
-const substackUrl = 'https://auliadika.substack.com/';
+import { articles } from '../services/articles';
 
-const articles = [
-  {
-    category: 'Frontend',
-    title: 'Building UI systems that stay flexible',
-    excerpt:
-      'A practical look at reusable components, clear boundaries, and the small decisions that make a design system easier to evolve.',
-    readTime: '6 min read',
-  },
-  {
-    category: 'Engineering',
-    title: 'What frontend engineering can learn from operations',
-    excerpt:
-      'Reliable interfaces depend on more than polished pixels. Documentation, observability, and thoughtful delivery matter too.',
-    readTime: '5 min read',
-  },
-  {
-    category: 'Performance',
-    title: 'Making performance part of the design process',
-    excerpt:
-      'Why fast experiences begin with product choices and how teams can keep speed in view from the first sketch.',
-    readTime: '4 min read',
-  },
-];
+const substackUrl = 'https://auliadika.substack.com/';
 </script>
 
 <template>
@@ -61,10 +39,13 @@ const articles = [
 
         <article
           v-for="(article, index) in articles"
-          :key="article.title"
+          :key="article.slug"
           class="blog__article"
         >
-          <div class="blog__article-copy">
+          <RouterLink
+            :to="{ name: 'blog-detail', params: { slug: article.slug } }"
+            class="blog__article-copy"
+          >
             <p class="blog__category">{{ article.category }}</p>
             <h3>{{ article.title }}</h3>
             <p class="blog__excerpt">{{ article.excerpt }}</p>
@@ -73,7 +54,7 @@ const articles = [
               <span aria-hidden="true">·</span>
               <span>{{ article.readTime }}</span>
             </p>
-          </div>
+          </RouterLink>
           <div
             class="blog__article-mark"
             :class="`blog__article-mark--${index + 1}`"
@@ -233,6 +214,12 @@ const articles = [
 
 .blog__article-copy {
   min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.blog__article-copy:hover h3 {
+  color: #c94d0a;
 }
 
 .blog__category {
