@@ -104,6 +104,23 @@ Nx Cloud ensures a [fast and scalable CI](https://nx.dev/nx-cloud) pipeline. It 
 - [Automated e2e test splitting](https://nx.dev/docs/features/ci-features/split-e2e-tasks)
 - [Task flakiness detection and rerunning](https://nx.dev/docs/features/ci-features/flaky-tasks)
 
+## Deploy the portfolio to Vercel
+
+Import this repository into Vercel and keep the project Root Directory at the
+repository root. The root `vercel.json` installs from `package-lock.json`,
+builds the `my-portfolio` Nx project, publishes `dist/apps/my-portfolio`, and
+rewrites client-side routes to the Vue app.
+
+This config deploys only the portfolio frontend; the Express API is not deployed
+to Vercel. If the frontend uses an API in the target environment, configure its
+production API URL in the Vercel project's environment variables and ensure the
+API allows the Vercel domain.
+
+Vercel's GitHub integration deploys branch pushes as Preview deployments by
+default. The GitHub Actions CI now runs for pushes to every branch, and the
+`Vercel deployment monitor` workflow reports deployment status events and marks
+failed deployments as failed workflow runs.
+
 ## Install Nx Console
 
 Nx Console is an editor extension that enriches your developer experience. It lets you run tasks, generate code, and improves code autocompletion in your IDE. It is available for VSCode and IntelliJ.
