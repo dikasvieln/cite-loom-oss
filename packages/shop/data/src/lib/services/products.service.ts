@@ -136,4 +136,35 @@ export class ProductsService {
         })
       );
   }
+
+  setProductFavorite(
+    productId: string,
+    favorited: boolean
+  ): Observable<{ productId: string; favorited: boolean }> {
+    const url = `${this.apiUrl}/products/${encodeURIComponent(productId)}/favorite`;
+    const request = favorited
+      ? this.http.post<ApiResponse<{ productId: string; favorited: boolean }>>(url, {})
+      : this.http.delete<ApiResponse<{ productId: string; favorited: boolean }>>(url);
+    return request.pipe(
+      map((response) => {
+        if (!response.success) {
+          throw new Error(response.error || 'Failed to update product favorite');
+        }
+        return response.data;
+      })
+    );
+  }
+
+  getFavoriteProductIds(): Observable<string[]> {
+    return this.http
+      .get<ApiResponse<string[]>>(`${this.apiUrl}/products/favorites`)
+      .pipe(
+        map((response) => {
+          if (!response.success) {
+            throw new Error(response.error || 'Failed to load product favorites');
+          }
+          return response.data;
+        })
+      );
+  }
 }

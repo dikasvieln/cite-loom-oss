@@ -10,9 +10,10 @@ COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 
 # Copy source needed for the build
-COPY nx.json tsconfig.base.json ./
+COPY nx.json tsconfig.base.json eslint.config.mjs ./
 COPY apps/api/ apps/api/
 COPY libs/ libs/
+COPY packages/ packages/
 
 # Build the project
 RUN npx nx build api --configuration=production

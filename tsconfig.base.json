@@ -15,6 +15,8 @@
     "skipDefaultLibCheck": true,
     "paths": {
       "@org/api/products": ["./packages/api/products/src/index.ts"],
+      "@org/api/realworld": ["./packages/api/realworld/src/index.ts"],
+      "@org/api/realworld/*": ["./packages/api/realworld/src/lib/*"],
       "@org/models": ["./packages/shared/models/src/index.ts"],
       "@org/shop/data": ["./packages/shop/data/src/index.ts"],
       "@org/shop/feature-product-detail": [
@@ -30,7 +32,12 @@
       ],
       "@org/ui-vue": ["./libs/ui-vue/src/index.ts"],
       "@org/design-tokens": ["./libs/design-tokens/src/index.ts"],
-      "@org/design-tokens/scss": ["./libs/design-tokens/src/lib/scss/index.scss"]
+      "@org/design-tokens/scss": [
+        "./libs/design-tokens/src/lib/scss/index.scss"
+      ],
+      "@org/shared/auth-contracts": [
+        "./packages/shared/auth-contracts/src/index.ts"
+      ]
     }
   },
   "exclude": ["node_modules", "tmp"]

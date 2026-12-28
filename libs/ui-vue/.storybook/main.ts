@@ -15,6 +15,9 @@ const config: StorybookConfig = {
     getAbsolutePath("@storybook/addon-a11y"),
     getAbsolutePath("@storybook/addon-vitest")
   ],
+  docs: {
+    autodocs: true,
+  },
   // features: {
   //   experimentalDocgenServer: true
   // },
