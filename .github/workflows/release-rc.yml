@@ -1,43 +1,26 @@
 # =============================================================================
 # Release RC Workflow
 # =============================================================================
-# Builds, tests, creates Docker images, and deploys to Azure Container Apps
-# and Netlify when a release-rc tag is pushed.
-#
-# Required GitHub Secrets:
-#   - AZURE_CREDENTIALS          (Azure service principal JSON)
-#   - AZURE_CONTAINER_REGISTRY   (e.g. flipperregistry.azurecr.io)
-#   - AZURE_RESOURCE_GROUP       (e.g. flipper-rg)
-#   - NETLIFY_AUTH_TOKEN          (Netlify personal access token)
-#   - NETLIFY_SITE_ID             (Netlify site ID for my-portfolio)
+# Validates my-portfolio and shop on release branches. Vercel Git integration
+# deploys my-portfolio from the branch without a Vercel token in this workflow.
 # =============================================================================
 
 name: Release RC
 
 on:
   push:
-    tags:
-      - '*-rc.*'     # matches e.g. api@0.1.1-rc.0, my-portfolio@0.1.1-rc.0
-  workflow_dispatch:
-    inputs:
-      version:
-        description: 'RC version (e.g. 0.1.1-rc.0)'
-        required: true
-        default: '0.1.1-rc.0'
+    branches:
+      - 'release/**'
 
 permissions:
-  actions: read
-  contents: write
-  packages: write
+  contents: read
 
 env:
-  NODE_VERSION: '20'
-  REGISTRY: ghcr.io
-  IMAGE_PREFIX: ${{ github.repository }}
+  NODE_VERSION: '24'
 
 jobs:
   # ---------------------------------------------------------------------------
-  # Job 1: Validate – lint, test, build
+  # Validate my-portfolio and shop
   # ---------------------------------------------------------------------------
   validate:
     name: Validate
@@ -54,125 +37,11 @@ jobs:
 
       - run: npm ci
 
-      - name: Run lint, test, and build
-        run: npx nx run-many -t lint test build --configuration=production
+      - name: Lint and test apps
+        run: npx nx run-many -t lint test -p my-portfolio shop --configuration=production
 
-  # ---------------------------------------------------------------------------
-  # Job 2: Docker Build & Push
-  # ---------------------------------------------------------------------------
-  docker:
-    name: Docker – ${{ matrix.app }}
-    needs: validate
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        app: [api, my-portfolio, shop]
-    steps:
-      - uses: actions/checkout@v5
+      - name: Build shop
+        run: npx nx run shop:build:production
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      # GitHub Container Registry (always)
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # Azure Container Registry (if configured)
-      - name: Log in to Azure Container Registry
-        if: ${{ secrets.AZURE_CONTAINER_REGISTRY != '' }}
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ secrets.AZURE_CONTAINER_REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.AZURE_CREDENTIALS }}
-
-      - name: Determine image tags
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/${{ matrix.app }}
-          tags: |
-            type=semver,pattern={{version}}
-            type=ref,event=tag
-            type=sha,prefix=,format=short
-
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: apps/${{ matrix.app }}/Dockerfile
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-  # ---------------------------------------------------------------------------
-  # Job 3: Deploy to Azure Container Apps
-  # ---------------------------------------------------------------------------
-  deploy-azure:
-    name: Deploy Azure – ${{ matrix.app }}
-    needs: docker
-    if: ${{ vars.DEPLOY_AZURE == 'true' }}
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        include:
-          - app: api
-            container_app: flipper-api
-            port: 3333
-          - app: shop
-            container_app: flipper-shop
-            port: 4000
-          - app: my-portfolio
-            container_app: flipper-portfolio
-            port: 80
-    steps:
-      - name: Azure Login
-        uses: azure/login@v2
-        with:
-          creds: ${{ secrets.AZURE_CREDENTIALS }}
-
-      - name: Deploy to Azure Container Apps
-        uses: azure/container-apps-deploy-action@v2
-        with:
-          resourceGroup: ${{ secrets.AZURE_RESOURCE_GROUP }}
-          containerAppName: ${{ matrix.container_app }}
-          imageToDeploy: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/${{ matrix.app }}:sha-${{ github.sha }}
-          targetPort: ${{ matrix.port }}
-
-  # ---------------------------------------------------------------------------
-  # Job 4: Deploy my-portfolio to Netlify (static site)
-  # ---------------------------------------------------------------------------
-  deploy-netlify:
-    name: Deploy Netlify – my-portfolio
-    needs: validate
-    if: ${{ vars.DEPLOY_NETLIFY == 'true' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-
-      - run: npm ci
-
-      - name: Build my-portfolio
-        run: npx nx build my-portfolio --configuration=production
-
-      - name: Deploy to Netlify
-        uses: nwtgck/actions-netlify@v3
-        with:
-          publish-dir: dist/apps/my-portfolio
-          production-deploy: true
-          deploy-message: 'RC release ${{ github.ref_name }}'
-        env:
-          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+      - name: Verify the Vercel portfolio build
+        run: cd apps/my-portfolio && ../../node_modules/.bin/vite build --outDir .vercel-output

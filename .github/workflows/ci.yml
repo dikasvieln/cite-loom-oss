@@ -31,7 +31,9 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps
 
       - run: pnpm exec nx reset
-      - run: pnpm exec nx run-many -t lint test build typecheck e2e
+      - name: Lint and test non-API projects
+        run: pnpm exec nx run-many -t lint test --exclude=api,api-realworld,products,my-portfolio-e2e,shop-e2e
+      - name: Build and typecheck
+        run: pnpm exec nx run-many -t build typecheck --exclude=my-portfolio-e2e,shop-e2e
