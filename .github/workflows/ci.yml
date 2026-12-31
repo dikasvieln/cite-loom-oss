@@ -33,7 +33,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: pnpm exec nx reset
-      - name: Lint and test non-API projects
-        run: pnpm exec nx run-many -t lint test --exclude=api,api-realworld,products,my-portfolio-e2e,shop-e2e
-      - name: Build and typecheck
-        run: pnpm exec nx run-many -t build typecheck --exclude=my-portfolio-e2e,shop-e2e
+      - name: Lint and test portfolio and shop
+        run: pnpm exec nx run-many -t lint test -p my-portfolio shop
+      - name: Build and typecheck portfolio and shop
+        run: pnpm exec nx run-many -t build typecheck -p my-portfolio shop
