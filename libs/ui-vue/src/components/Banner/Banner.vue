@@ -244,6 +244,7 @@ defineEmits<{
     flex-direction: column;
     padding: 40px 24px;
     text-align: center;
+    border-radius: 0;
   }
 
   .ui-banner--hero {

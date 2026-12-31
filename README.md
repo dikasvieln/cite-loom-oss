@@ -103,6 +103,7 @@ Build or lint an individual app by replacing `<app>` with `api`, `my-portfolio`,
 npm exec nx run <app>:build
 npm exec nx run <app>:lint
 ```
+
 Nx Cloud can provide [remote caching and distributed CI](https://nx.dev/nx-cloud).
 The GitHub Actions workflow currently runs locally and does not require the
 workspace to be connected to Nx Cloud. Nx Cloud features include:
